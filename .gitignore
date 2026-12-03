@@ -34,3 +34,6 @@ bin/
 target/
 *.class
 lib/
+
+*.vpp.bak
+*.vpp.lck
