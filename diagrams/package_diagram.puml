@@ -1,0 +1,29 @@
+@startuml
+
+package "client.boundary" as CB
+package "client.control" as CC
+package "common.protocol" as CP
+package "common.entity" as CE
+package "server.boundary" as SB
+package "server.control" as SC
+package "server.dao" as SD
+
+package "javafx" as FX <<Frame>>
+package "braude-ocsf-plus" as OP <<Frame>>
+package "jdbc" as DB <<Frame>>
+
+CB ..> CC : <<import>>
+CB ..> FX : <<import>>
+CC ..> OP : <<import>>
+CC ..> CP : <<import>>
+CP ..> CE : <<import>>
+SB ..> SC : <<import>>
+SB ..> FX : <<import>>
+SC ..> OP : <<import>>
+SC ..> CP : <<import>>
+SC ..> CE : <<import>>
+SC ..> SD : <<import>>
+SD ..> CE : <<import>>
+SD ..> DB : <<import>>
+
+@enduml
