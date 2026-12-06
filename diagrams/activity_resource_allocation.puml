@@ -1,0 +1,159 @@
+@startuml
+|Dispatcher|
+start
+:Select Ready Task and Choose Allocation Mode;
+note right: NFR (REQ-10): <= 3 clicks from live screen
+
+|TaskController|
+:Validate Task is Ready and All Predecessors are Completed;
+
+if (Task Ready?) then ([no])
+    |Dispatcher|
+    :Display Task Not Ready Error;
+    stop
+else ([yes])
+    if (Allocation Mode?) then ([manual])
+        |Dispatcher|
+        :Select Requested Resources Manually;
+    else ([automatic])
+        |ResourceAllocationController|
+        :Search for Best Available Resource Package by Criterion;
+
+        if (Initial Package Found?) then ([no])
+            |ResourceAllocationController|
+            :Leave Task in Ready State (0 Partial Reservations);
+            |Dispatcher|
+            :Display Allocation Failure Alert and Refresh Screen;
+            stop
+        else ([yes])
+        endif
+    endif
+
+    |ResourceAllocationController|
+    :Validate Package Has Exactly 1 Field Commander;
+
+    if (Package Valid?) then ([invalid])
+        |Dispatcher|
+        :Display Invalid Package Error;
+        stop
+    else ([valid])
+        |ResourceAllocationController|
+        :Begin SQL Transaction and Apply Pessimistic Locking on Package;
+        note right: NFR (REQ-05, REQ-08): Full allocation (incl. retries) <= 1.5s; 0% double-booking
+
+        if (All Package Resources Available?) then ([all available])
+            |ResourceAllocationController|
+            :Reserve Entire Package, Set Task Status to Active, and Record in Audit Log;
+            :Commit SQL Transaction;
+        else ([conflict])
+            if (Allocation Mode?) then ([automatic])
+                |ResourceAllocationController|
+                :Rollback Current SQL Transaction and Release Locks (0 Partial Reservations);
+                :Exclude Initial Conflicted Package from Candidates;
+                :Set Attempts = 0;
+                :Set PackageReserved = false;
+                :Set AlternativeAvailable = true;
+
+                while (PackageReserved == false and Attempts < 2 and AlternativeAvailable == true?) is ([yes])
+                    :Search for Next-Best Available Alternative Package;
+
+                    if (Alternative Package Found?) then ([no])
+                        :Set AlternativeAvailable = false;
+                    else ([yes])
+                        :Validate Alternative Package Has Exactly 1 Field Commander;
+
+                        if (Alternative Package Valid?) then ([no])
+                            :Skip Invalid Alternative Package and Exclude from Candidates;
+                        else ([yes])
+                            :Increment Attempts;
+                            :Begin New SQL Transaction and Apply Pessimistic Locking on Alternative Package;
+
+                            if (All Alternative Resources Available?) then ([all available])
+                                :Reserve Entire Alternative Package, Set Task Status to Active, and Record in Audit Log;
+                                :Commit SQL Transaction;
+                                :Set PackageReserved = true;
+                            else ([conflict])
+                                :Rollback Alternative SQL Transaction and Release Locks (0 Partial Reservations);
+                                :Exclude Conflicted Alternative Package from Candidates;
+                            endif
+                        endif
+                    endif
+                endwhile ([no: reserved, max retries, or no alternative])
+
+                if (PackageReserved == true?) then ([reserved])
+                    |ResourceAllocationController|
+                    :Confirm Automatic Package Reservation;
+                else ([failed])
+                    |ResourceAllocationController|
+                    :Leave Task in Ready State (0 Partial Reservations);
+                    |Dispatcher|
+                    :Display Allocation Failure Alert and Refresh Screen;
+                    stop
+                endif
+            else ([manual])
+                |ResourceAllocationController|
+                :Rollback SQL Transaction and Release Locks (Leave Task Ready);
+                |Dispatcher|
+                :Display Conflict Alert and Refresh Screen;
+                stop
+            endif
+        endif
+
+        fork
+            |TaskController|
+            :Update Live Event Progress and Task View;
+        fork again
+            |CrisisSyncServer|
+            :Broadcast Live Task and Resource Updates to Subscribed Clients;
+            note right: NFR (REQ-06): Server Push <= 1.0s
+        end fork
+
+        |Field Commander|
+        :Execute Assigned Task;
+        :Report Task Completion;
+        note right: NFR (REQ-10): <= 3 clicks from live screen
+
+        |TaskController|
+        :Verify Designated Field Commander and Active Task Status;
+
+        if (Authorized and Task Active?) then ([invalid])
+            |TaskController|
+            :Reject Completion Request (Keep Task Active and Resources Reserved);
+            |Field Commander|
+            :Display Authorization Error;
+            stop
+        else ([valid])
+            |TaskController|
+            :Begin Single Atomic SQL Transaction;
+
+            |ResourceAllocationController|
+            :Release Operational Resources to Available (Preserve Broken Equipment Status);
+
+            |TaskController|
+            :Set Task Status to Completed, Promote Eligible Dependent Tasks to Ready, and Record in Audit Log;
+
+            if (All Completion Operations Successful?) then ([failure])
+                |TaskController|
+                :Rollback Atomic SQL Transaction (Preserve Previous Task and Resource States);
+                |Field Commander|
+                :Display Completion Failure Alert;
+                stop
+            else ([success])
+                |TaskController|
+                :Commit Atomic SQL Transaction;
+
+                fork
+                    |TaskController|
+                    :Update Live Event Progress Counter;
+                fork again
+                    |CrisisSyncServer|
+                    :Broadcast All State Changes (Task, Resources, Dependent Tasks) to Subscribed Clients;
+                    note right: NFR (REQ-06): Server Push <= 1.0s
+                end fork
+                stop
+            endif
+        endif
+    endif
+endif
+@enduml
+

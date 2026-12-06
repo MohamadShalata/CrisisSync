@@ -18,7 +18,7 @@ together {
 ' Non-Human Actors (Right Side)
 together {
   actor "National Billing &\nSettlement System" as Billing
-  actor "Scheduler" as Scheduler
+  actor "Monthly Report Scheduler" as Scheduler
 }
 
 rectangle "CrisisSync" {

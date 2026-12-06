@@ -1,0 +1,117 @@
+@startuml
+' Source: CrisisSync_SLA_Activity_final in repaired Visual Paradigm project.
+' Structured PlantUML merges and experimental label/goto represent the original control flows.
+title CrisisSync - SLA Report Generation and Viewing
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor White
+  BorderColor Black
+  DiamondBackgroundColor White
+  DiamondBorderColor Black
+  BarColor Black
+}
+|System Administrator|
+|Monthly Report Scheduler|
+|AdminReportClientController|
+|ReportController|
+start
+if (Activity trigger?) then ([Interactive])
+  |System Administrator|
+  :Select report operation;
+  label select_month
+  :Select reporting month;
+  label submit_request
+  :Submit report request;
+  |AdminReportClientController|
+  :Start request timer;
+  :Send report request to server;
+else ([Scheduled])
+  |Monthly Report Scheduler|
+  :Trigger monthly report generation;
+  |ReportController|
+  :Initialize monthly report request;
+endif
+|ReportController|
+:Validate request authorization;
+if (Authorized source?) then ([yes])
+  :Determine reporting period;
+  :Validate reporting period;
+else ([no])
+  :Reject request;
+  if (Interactive request?) then ([yes])
+    |AdminReportClientController|
+    :Display access denied message;
+    stop
+  else ([no])
+    |ReportController|
+    stop
+  endif
+endif
+|ReportController|
+if (Valid reporting period ?) then ([yes])
+  if (requested operation ?) then ([generate])
+    fork
+      :Retrieve events ID's , types and opening timestamp's;
+    fork again
+      :Retrieve final task completion timestamp's;
+    end fork
+    if (Query timed out ?) then ([no])
+      :Combine data and identify eligible events;
+      if (Eligible events exist ?) then ([yes])
+        :Calculate elapsed time per event;
+        :Group events by event type;
+        :Calculate average duration per type;
+        :Generate SLA report;
+        :Store generated SLA report;
+      else ([no])
+        :Set empty-state response;
+        goto error_merge
+      endif
+    else ([yes])
+      :Set timeout error response;
+      goto error_merge
+    endif
+  else ([view])
+    :Retrieve existing SLA report;
+    if (Report exists ?) then ([yes])
+    else ([no])
+      :Set report not found error response;
+      goto error_merge
+    endif
+  endif
+  ' Successful merge: generation and existing-report retrieval.
+  :Set successful report response;
+else ([no])
+  :Set invalid period error response;
+  ' Error merge: invalid period, timeout, empty state, report not found.
+  label error_merge
+endif
+if (Interactive request ?) then ([yes])
+  :Return response or timeout result;
+  |AdminReportClientController|
+  :Receive response or timeout result;
+  if (Response status ?) then ([success])
+    :Display SLA report;
+    |System Administrator|
+    :View SLA report;
+    stop
+  else ([error])
+    |AdminReportClientController|
+    :Display appropriate error message;
+    :Enable retry and period selection;
+    |System Administrator|
+    :Choose next operation;
+    if (Next operation ?) then ([change month])
+      goto select_month
+    elseif (Next operation ?) then ([retry])
+      goto submit_request
+    else ([exit])
+      stop
+    endif
+  endif
+else ([no])
+  |ReportController|
+  :Record scheduled generation outcome;
+  stop
+endif
+@enduml
