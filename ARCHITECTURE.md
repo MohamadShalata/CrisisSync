@@ -36,9 +36,21 @@ CrisisSync follows a strict 3-Tier / Layered Client-Server architecture over LAN
 ---
 
 ## 4. ECB Component Responsibility & Design Pattern
-*(To be completed once the ECB Class Diagram and non-Singleton Design Pattern are finalized)*
 
----
+### 4.1 Entity-Control-Boundary (ECB) Separation of Concerns
+CrisisSync enforces a strict Entity-Control-Boundary (ECB) architecture across both client and server tiers, avoiding a monolithic controller and ensuring zero `System` entities:
+
+- **`<<boundary>>` (`client.boundary`, `server.boundary`):** JavaFX desktop views (`CrisisSyncClientApp`, `LoginScreen`, `DispatcherScreen`, `FieldCommanderScreen`, `FieldCrewScreen`, `LogisticsScreen`, `AdminReportScreen`, `CrisisSyncServerApp`, and `ServerMonitorScreen`). Boundaries interact **exclusively** with `<<control>>` classes and have zero direct dependencies on `common.entity`, `server.dao`, or `jdbc`.
+- **`<<control>>` (`client.control`, `server.control`, `server.dao`):**
+  - *Client Controllers:* `CrisisSyncClient` (extending OCSF `AbstractClient`) coordinates network messaging and Server Push routing alongside role-focused controllers (`AuthClientController`, `TaskAllocationClientController`, `FieldCommanderClientController`, `FieldCrewClientController`, `LogisticsClientController`, and `AdminReportClientController`).
+  - *Server Controllers:* `CrisisSyncServer` (extending OCSF `AbstractServer`) routes client requests and broadcasts live updates (`sendToAllClients`) across focused domain controllers: `AuthController`, `TaskController` (DAG validation and task lifecycle), `ResourceAllocationController` (atomic locking and fallback allocation), `LogisticsController`, `BillingController`, and `ReportController` (scheduled and on-demand SLA/utilization reports).
+  - *Persistence Layer (`server.dao`):* `DBConnectionManager` and four cohesive DAOs (`ResourceDAO`, `TaskEventDAO`, `ReportAuditDAO`, `UserBillingDAO`) provide exclusive JDBC access to MySQL and manage explicit SQL transactions.
+- **`<<entity>>` (`common.entity`, `common.protocol`):** Domain models (`User`, `Resource`, `Personnel`, `Equipment`, `EmergencyEvent`, `Task`, `ResourcePackage`, `AuditLogEntry`, `BillingRecord`, `Report`, `SLAReport`, `ResourceUtilizationReport`), closed enumerations (where `EquipmentStatus.OUT_OF_SERVICE` maps to `Broken`/under-maintenance items in SQL), and serializable `CrisisMessage` envelopes. The dual role of a Field Commander (active system user and allocatable personnel resource) is modeled via a `0..1 -- 0..1` association between `User` and `Personnel`.
+
+### 4.2 Design Pattern: Strategy Pattern (Non-Singleton)
+- **Location:** `server.control` — `ResourceAllocationController` holds an aggregation reference to the abstract `AllocationStrategy`, extended by concrete strategies (`ProximityAllocationStrategy` and `BalancedWorkloadAllocationStrategy`).
+- **Requirement Served:** The CrisisSync specification requires automatic resource package allocation according to selectable criteria (such as geographic proximity) while enabling future criteria to be added with minimal code changes. Passing `excludedIds` into `selectCandidatePackage(...)` also cleanly supports up to **2 automatic fallback attempts** upon concurrent booking conflicts (`REQ-03`) without modifying core controller logic.
+- **Additional Integration Pattern:** `BillingGatewayAdapter` under `BillingController` applies the **Adapter** pattern to isolate communication with the external *National Billing & Settlement System*, allowing deterministic mock approval (with a transaction token) and rejection testing.
 
 ## 5. Edge-Case Architectural Critique (AI Audit & Improvements)
 *(To be completed after running the edge-case audit on double-booking race conditions and report timeouts)*

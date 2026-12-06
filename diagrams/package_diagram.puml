@@ -16,6 +16,7 @@ CB ..> CC : <<import>>
 CB ..> FX : <<import>>
 CC ..> OP : <<import>>
 CC ..> CP : <<import>>
+CC ..> CE : <<import>>
 CP ..> CE : <<import>>
 SB ..> SC : <<import>>
 SB ..> FX : <<import>>

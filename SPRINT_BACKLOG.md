@@ -27,6 +27,13 @@
 | **PB-07** | JavaFX Desktop UI (Client & Server Monitor) & OCSF Client (`CrisisSyncClient`) | REQ-07, REQ-10, REQ-14, REQ-15 | High | 8h |
 | **PB-08** | Real-Time OCSF Server Push Broadcast Across Connected Clients | REQ-06, REQ-07, REQ-15 | High | 4h |
 | **PB-09** | Multi-Workstation Testing (4 PCs), `ARCHITECTURE.md`, `G2_Assignment2.vpp` & Final ZIP | Prototype & Submission Spec | High | 6h |
+| **PB-10** | User Authentication, Role-Based Access Control & Initial Data Loader Utility | UC: Log In, Manage Users, Load Initial Data | Medium | 6h |
+| **PB-11** | Emergency Event Management & Task Dependency Tree (DAG) Cycle Validation | UC: Create/Cancel Event, Create Task, Validate DAG | High | 8h |
+| **PB-12** | Task Completion, Resource Release, Dependent Promotion & Cascade Cancellation | REQ-04, REQ-09 | High | 8h |
+| **PB-13** | Field Crew Readiness, Real-Time Equipment Failure & Replacement Allocation | UC: Shift Start, Report Failure, Replace Equipment | Medium | 5h |
+| **PB-14** | Event Closure & External National Billing Settlement Adapter (Mock/Stub) | UC: Close Event, Settle Event Costs | Medium | 6h |
+| **PB-15** | Monthly Scheduled & On-Demand Reports (SLA Time Adherence & Resource Utilization) | REQ-11..16 | High | 8h |
+| **PB-16** | Read-Only Event History & Full System Audit Log Viewer | REQ-04; UC: View Event History | Medium | 5h |
 
 ---
 

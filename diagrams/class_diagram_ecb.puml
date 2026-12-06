@@ -1,0 +1,347 @@
+@startuml
+title CrisisSync - Full ECB Class Diagram (Assignment 2)
+top to bottom direction
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+
+' ==================== EXTERNAL INFRASTRUCTURE ====================
+package "javafx" <<Frame>> {
+  abstract class Application {
+    +start(primaryStage : Stage) : void
+  }
+}
+
+package "braude-ocsf-plus" <<Frame>> {
+  abstract class AbstractClient {
+    +openConnection() : void
+    +sendToServer(msg : Object) : void
+    #handleMessageFromServer(msg : Object) : void
+  }
+  abstract class AbstractServer {
+    +listen() : void
+    +sendToAllClients(msg : Object) : void
+    #handleMessageFromClient(msg : Object, client : ConnectionToClient) : void
+    #clientConnected(client : ConnectionToClient) : void
+    #clientDisconnected(client : ConnectionToClient) : void
+  }
+  class ConnectionToClient {
+    +sendToClient(msg : Object) : void
+    +getInetAddress() : InetAddress
+  }
+  AbstractServer "1" o-- "0..*" ConnectionToClient : manages
+}
+
+package "jdbc" <<Frame>> {
+  class Connection {
+    +setAutoCommit(autoCommit : boolean) : void
+    +commit() : void
+    +rollback() : void
+    +prepareStatement(sql : String) : PreparedStatement
+  }
+  class PreparedStatement {
+    +executeQuery() : ResultSet
+    +executeUpdate() : int
+  }
+  Connection "1" -- "0..*" PreparedStatement : creates
+}
+
+' ==================== CLIENT LAYER ====================
+package "client.boundary" {
+  class CrisisSyncClientApp <<boundary>> {
+    +start(primaryStage : Stage) : void
+    +switchScreen(screenName : String) : void
+  }
+  class LoginScreen <<boundary>> {
+    +displayLoginAndConnectionForm() : void
+    +displayAuthError(message : String) : void
+  }
+  class DispatcherScreen <<boundary>> {
+    +displayLiveEventsAndTaskTree(data : List) : void
+    +highlightOverdueTask(taskId : int) : void
+    +displayConflictAlert(message : String) : void
+    +confirmDependentCancellation(count : int) : boolean
+  }
+  class FieldCommanderScreen <<boundary>> {
+    +displayAssignedEventsAndTasks(data : List) : void
+    +highlightOverdueTask(taskId : int) : void
+    +displayCompletionError(message : String) : void
+  }
+  class FieldCrewScreen <<boundary>> {
+    +displayAssignedTask(taskInfo : Object) : void
+    +displayShiftStatus(status : String) : void
+  }
+  class LogisticsScreen <<boundary>> {
+    +displayEquipmentTable(items : List) : void
+    +displayUpdateResult(success : boolean, message : String) : void
+  }
+  class AdminReportScreen <<boundary>> {
+    +displayEventHistory(events : List) : void
+    +displayReport(reportData : Object) : void
+    +displayErrorAndEnableRetry(message : String) : void
+  }
+
+  CrisisSyncClientApp "1" *-- "1" LoginScreen : hosts
+  CrisisSyncClientApp "1" *-- "1" DispatcherScreen : hosts
+  CrisisSyncClientApp "1" *-- "1" FieldCommanderScreen : hosts
+  CrisisSyncClientApp "1" *-- "1" FieldCrewScreen : hosts
+  CrisisSyncClientApp "1" *-- "1" LogisticsScreen : hosts
+  CrisisSyncClientApp "1" *-- "1" AdminReportScreen : hosts
+}
+
+package "client.control" {
+  class CrisisSyncClient <<control>> {
+    -serverHost : String
+    -serverPort : int
+    +connectToServer(host : String, port : int) : void
+    +sendRequest(msg : CrisisMessage) : void
+    #handleMessageFromServer(msg : Object) : void
+  }
+  class AuthClientController <<control>> {
+    +submitLogin(username : String, password : String, host : String, port : int) : void
+    +logout() : void
+  }
+  class TaskAllocationClientController <<control>> {
+    +manageEvent(event : EmergencyEvent, action : MessageType) : void
+    +createOrUpdateTask(task : Task, predIds : List, pkg : ResourcePackage) : void
+    +requestManualAllocation(taskId : int, resourceIds : List) : void
+    +requestAutomaticAllocation(taskId : int, criterion : AllocationCriterion) : void
+    +cancelTask(taskId : int) : void
+    +onLiveUpdateReceived(msg : CrisisMessage) : void
+  }
+  class FieldCommanderClientController <<control>> {
+    +loadAssignedEvents(commanderId : int) : void
+    +reportTaskCompletion(taskId : int) : void
+    +reportEquipmentFailure(equipmentId : int, taskId : int) : void
+    +onLiveUpdateReceived(msg : CrisisMessage) : void
+  }
+  class FieldCrewClientController <<control>> {
+    +reportShiftAvailability(crewId : int, status : PersonnelStatus) : void
+    +reportEquipmentFailure(equipmentId : int, taskId : int) : void
+  }
+  class LogisticsClientController <<control>> {
+    +loadEquipmentPool() : void
+    +updateEquipment(id : int, status : EquipmentStatus, stationId : int, version : int) : void
+    +updatePersonnelStatus(personnelId : int, status : PersonnelStatus) : void
+    +onResourceBroadcastReceived(msg : CrisisMessage) : void
+  }
+  class AdminReportClientController <<control>> {
+    -requestTimeoutMs : long
+    +startRequestTimer() : void
+    +requestReport(type : ReportType, year : int, month : int, generateNew : boolean) : void
+    +handleReportResponse(msg : CrisisMessage) : void
+    +handleTimeout() : void
+    +requestEventHistory(start : LocalDate, end : LocalDate, type : EventType, status : EventStatus) : void
+    +triggerInitialDataLoad(filePath : String) : void
+  }
+
+  AuthClientController "1" -- "1" CrisisSyncClient : sends via
+  TaskAllocationClientController "1" -- "1" CrisisSyncClient : sends via
+  FieldCommanderClientController "1" -- "1" CrisisSyncClient : sends via
+  FieldCrewClientController "1" -- "1" CrisisSyncClient : sends via
+  LogisticsClientController "1" -- "1" CrisisSyncClient : sends via
+  AdminReportClientController "1" -- "1" CrisisSyncClient : sends via
+}
+
+Application <|-- CrisisSyncClientApp
+AbstractClient <|-- CrisisSyncClient
+LoginScreen "1" -- "1" AuthClientController : delegates to
+DispatcherScreen "1" -- "1" TaskAllocationClientController : delegates to
+FieldCommanderScreen "1" -- "1" FieldCommanderClientController : delegates to
+FieldCrewScreen "1" -- "1" FieldCrewClientController : delegates to
+LogisticsScreen "1" -- "1" LogisticsClientController : delegates to
+AdminReportScreen "1" -- "1" AdminReportClientController : delegates to
+
+' ==================== SHARED LAYER ====================
+package "common.protocol" {
+  enum MessageType {
+    LOGIN
+    MANAGE_EVENT
+    MANAGE_TASK
+    ALLOCATE_MANUAL
+    ALLOCATE_AUTO
+    COMPLETE_TASK
+    CANCEL_TASK
+    UPDATE_RESOURCE
+    REPORT_FAILURE
+    CLOSE_EVENT
+    GENERATE_REPORT
+    VIEW_REPORT
+    VIEW_HISTORY
+    LOAD_DATA
+    LIVE_BROADCAST
+    CONFLICT_ERROR
+    SUCCESS
+  }
+  class CrisisMessage <<entity>> {
+    -type : MessageType
+    -payload : Object
+    -senderUserId : int
+    -timestamp : LocalDateTime
+  }
+}
+
+package "common.entity" {
+  enum UserRole { SYSTEM_ADMIN; LOGISTICS_OFFICER; DISPATCHER; FIELD_COMMANDER; FIELD_CREW }
+  enum PersonnelRole { PARAMEDIC; HEAVY_MACHINERY_OPERATOR; FIREFIGHTER; HAZMAT_SPECIALIST; RESCUER; FIELD_COMMANDER }
+  enum EquipmentType { AMBULANCE; FIRE_TRUCK; BULLDOZER; DECONTAMINATION_TENT; GENERATOR }
+  enum EquipmentStatus { AVAILABLE; RESERVED; OUT_OF_SERVICE }
+  enum PersonnelStatus { AVAILABLE; RESERVED; UNAVAILABLE }
+  enum EventType { BUILDING_COLLAPSE; FIRE; TRAFFIC_ACCIDENT; HAZMAT_LEAK; NATURAL_DISASTER }
+  enum EventStatus { OPEN; CLOSED; CANCELLED }
+  enum TaskStatus { BLOCKED; READY; ACTIVE; COMPLETED; CANCELLED }
+  enum AllocationCriterion { GEOGRAPHIC_PROXIMITY; BALANCED_WORKLOAD }
+  enum ReportType { SLA_TIME_ADHERENCE; RESOURCE_UTILIZATION }
+
+  class User <<entity>> {
+    -userId : int
+    -username : String
+    -passwordHash : String
+    -role : UserRole
+  }
+  abstract class Resource <<entity>> {
+    #resourceId : int
+    #currentStationId : int
+    #locationCoords : String
+    #lastStatusUpdate : LocalDateTime
+    #version : int
+    +isAvailable() : boolean
+  }
+  class Personnel <<entity>> {
+    -fullName : String
+    -personnelRole : PersonnelRole
+    -status : PersonnelStatus
+    -hourlyRate : double
+  }
+  class Equipment <<entity>> {
+    -equipmentType : EquipmentType
+    -status : EquipmentStatus
+    -engineHours : int
+    -hourlyOperatingCost : double
+  }
+  class EmergencyEvent <<entity>> {
+    -eventId : int
+    -name : String
+    -eventType : EventType
+    -location : String
+    -status : EventStatus
+    -openedAt : LocalDateTime
+    -closedAt : LocalDateTime
+    +calculateCompletionProgress() : double
+    +areAllTasksFinal() : boolean
+  }
+  class Task <<entity>> {
+    -taskId : int
+    -name : String
+    -estimatedDurationMinutes : int
+    -status : TaskStatus
+    -startedAt : LocalDateTime
+    -completedAt : LocalDateTime
+    +isOverdue() : boolean
+    +canModifyDependencies() : boolean
+  }
+  class ResourcePackage <<entity>> {
+    -packageId : int
+    +hasExactlyOneCommander() : boolean
+  }
+  class AuditLogEntry <<entity>> {
+    -logId : int
+    -entityType : String
+    -entityId : int
+    -actionDescription : String
+    -actorUserId : int
+    -timestamp : LocalDateTime
+  }
+  class BillingRecord <<entity>> {
+    -billingId : int
+    -totalCost : double
+    -transactionToken : String
+    -approved : boolean
+    -settledAt : LocalDateTime
+  }
+  abstract class Report <<entity>> {
+    #reportId : int
+    #reportType : ReportType
+    #reportYear : int
+    #reportMonth : int
+    #generatedAt : LocalDateTime
+  }
+  class SLAReport <<entity>> {
+    -avgDurationByEventType : Map<EventType, Double>
+    -eligibleEventCount : int
+  }
+  class ResourceUtilizationReport <<entity>> {
+    -utilizationByTypeAndRole : Map<String, Double>
+  }
+
+  Resource <|-- Personnel
+  Resource <|-- Equipment
+  Report <|-- SLAReport
+  Report <|-- ResourceUtilizationReport
+
+  User "0..1" -- "0..1" Personnel : represents field staff
+  EmergencyEvent "1" *-- "0..*" Task : contains
+  Task "0..*" -- "0..*" Task : depends on (DAG)
+  Task "1" *-- "1" ResourcePackage : requires
+  ResourcePackage "0..1" o-- "1..*" Resource : reserves
+  EmergencyEvent "1" -- "0..1" BillingRecord : settled by
+  EmergencyEvent "1" -- "0..*" AuditLogEntry : audited in
+}
+
+CrisisSyncClient "1" -- "0..*" CrisisMessage : exchanges
+
+' ==================== SERVER LAYER ====================
+package "server.boundary" {
+  class CrisisSyncServerApp <<boundary>> {
+    +start(primaryStage : Stage) : void
+  }
+  class ServerMonitorScreen <<boundary>> {
+    +updateConnectedClient(ip : String, hostName : String, status : String) : void
+    +appendConcurrencyLog(entry : String) : void
+  }
+  CrisisSyncServerApp "1" *-- "1" ServerMonitorScreen : hosts
+}
+
+package "server.control" {
+  class CrisisSyncServer <<control>> {
+    -port : int
+    #handleMessageFromClient(msg : Object, client : ConnectionToClient) : void
+    +broadcastUpdate(msg : CrisisMessage) : void
+    +logConcurrencyEvent(entry : String) : void
+  }
+  class AuthController <<control>> {
+    +authenticate(username : String, password : String) : User
+    +authorizeRole(user : User, requiredRole : UserRole) : boolean
+    +manageUser(user : User) : void
+    +loadInitialData(filePath : String) : void
+  }
+  class TaskController <<control>> {
+    +createOrCancelEvent(event : EmergencyEvent, dispatcherId : int) : EmergencyEvent
+    +createOrModifyTaskDAG(eventId : int, task : Task, predIds : List) : boolean
+    +validateTaskReady(taskId : int) : boolean
+    +completeTask(taskId : int, commanderId : int) : boolean
+    +promoteDependentTasks(completedTaskId : int) : List
+    +cancelTaskWithDependents(taskId : int, dispatcherId : int) : int
+  }
+  class ResourceAllocationController <<control>> {
+    -maxAlternativeAttempts : int
+    +validatePackage(pkg : ResourcePackage) : boolean
+    +allocateManually(taskId : int, resourceIds : List, dispatcherId : int) : boolean
+    +allocateAutomatically(taskId : int, criterion : AllocationCriterion, dispatcherId : int) : boolean
+    +setAllocationStrategy(strategy : AllocationStrategy) : void
+    +releaseOperationalResources(taskId : int) : void
+    +allocateReplacementEquipment(taskId : int, brokenId : int, replacementId : int) : boolean
+  }
+  abstract class AllocationStrategy <<control>> {
+    +selectCandidatePackage(task : Task, availablePool : List, excludedIds : Set) : ResourcePackage
+  }
+  class ProximityAllocationStrategy <<control>> {
+    +selectCandidatePackage(task : Task, availablePool : List, excludedIds : Set) : ResourcePackage
+  }
+  class BalancedWorkloadAllocationStrategy <<control>> {
+    +selectCandidatePackage(task : Task, availablePool : List, excludedIds : Set) : ResourcePackage
+  }
+  class LogisticsController <<control>> {
+    +getAllEquipment() : List
+    +updateEquipmentWithLock(id : int, status : EquipmentStatus, stationId : int, version : int, userId : int) : boolean
+    +updatePersonnelStatus(personnelId : int, status : PersonnelStatus, userId : int) : void
+    +reportFieldFailure(equipmentId : int, taskId
