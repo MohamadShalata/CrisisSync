@@ -30,7 +30,10 @@ CrisisSync follows a strict 3-Tier / Layered Client-Server architecture over LAN
 *(To be embedded upon Visual Paradigm export)*
 - **Activity Diagram 1 — Resource Package Allocation & Task Completion:**
 
-  ![Activity Diagram 1 — Resource Package Allocation & Task Completion](diagrams/activity_allocation.jpg)- **Activity Diagram 2 — On-Demand SLA Report Generation:** `diagrams/activity_sla_report.png`
+  ![Activity Diagram 1 — Resource Package Allocation & Task Completion](diagrams/activity_allocation.jpg) 
+- **Activity Diagram 2 — SLA Report Generation and viewing :**
+  ![Activity Diagram 2 — On-Demand SLA Report Generation](diagrams/activity_SLA_report.jpg)
+
 - **ECB Class Diagram (with Design Pattern):**
 
   ![CrisisSync Full ECB Class Diagram](diagrams/class_diagram_ecb.jpg)
