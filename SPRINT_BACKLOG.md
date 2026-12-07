@@ -46,9 +46,9 @@
 | :--- | :---: | :--- | :--- | :---: | :---: |
 | S1-T1 | PB-01 | Align team naming conventions (`SYSTEM_STORY.md`) & configure `.gitignore` | Amir | 2h | `Done` |
 | S1-T2 | PB-01 | Model Layered Package Diagram (`diagrams/package_diagram.puml`) with unidirectional `<<import>>` | Amir | 3h | `Done` |
-| S1-T3 | PB-03 | Define ECB architecture skeleton (`<<boundary>>`, `<<control>>`, `<<entity>>`) | Amir & Kamal | 3h | `Carried over` |
-| S1-T4 | PB-02 | Model Activity Diagram 1: Resource Package Allocation & Task Completion | Mohamad & Bar | 4h | `Carried over` |
-| S1-T5 | PB-02 | Model Activity Diagram 2: On-Demand SLA Report Generation & Viewing | Mohamad & Bar | 3h | `Carried over` |
+| S1-T3 | PB-03 | Define ECB architecture skeleton (`<<boundary>>`, `<<control>>`, `<<entity>>`) | Amir & Kamal | 3h | `Done` |
+| S1-T4 | PB-02 | Model Activity Diagram 1: Resource Package Allocation & Task Completion | Mohamad & Bar | 4h | `Done` |
+| S1-T5 | PB-02 | Model Activity Diagram 2: On-Demand SLA Report Generation & Viewing | Mohamad & Bar | 3h | `Done` |
 
 ---
 
@@ -57,10 +57,10 @@
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| S2-T1 | PB-03 | Complete ECB Class Diagram (attributes, operations, single-arrow inheritance rule) | Amir & Kamal | 5h | `Carried over` |
-| S2-T2 | PB-03 | Integrate non-Singleton Design Pattern (Strategy / Factory Method) with UML Note | Amir & Kamal | 3h | `Carried over` |
-| S2-T3 | PB-04 | Model ECB Sequence Diagrams (`<<create>>`, `alt`, `loop`) & refine Class methods | Kamal & Bar | 5h | `Carried over` |
-| S2-T4 | PB-09 | Initialize `SPRINT_BACKLOG.md` and `ARCHITECTURE.md` documentation skeleton | Kamal | 2h | `Done` |
+| S2-T1 | PB-03 | Complete ECB Class Diagram (attributes, operations, single-arrow inheritance rule) | Kamal | 5h | `Done` |
+| S2-T2 | PB-03 | Integrate non-Singleton Design Pattern (Strategy / Factory Method) with UML Note | Kamal | 3h | `Done` |
+| S2-T3 | PB-04 | Model ECB Sequence Diagrams (`<<create>>`, `alt`, `loop`) & refine Class methods | Mohamad & Bar | 5h | `Carried over` |
+| S2-T4 | PB-09 | Initialize `SPRINT_BACKLOG.md` and `ARCHITECTURE.md` documentation skeleton | Amir | 2h | `Done` |
 
 ---
 
