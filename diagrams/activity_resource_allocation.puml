@@ -49,7 +49,6 @@ else ([yes])
             if (Allocation Mode?) then ([automatic])
                 |ResourceAllocationController|
                 :Rollback Current SQL Transaction and Release Locks (0 Partial Reservations);
-                :Exclude Initial Conflicted Package from Candidates;
                 :Set Attempts = 0;
                 :Set PackageReserved = false;
                 :Set AlternativeAvailable = true;
@@ -74,7 +73,6 @@ else ([yes])
                                 :Set PackageReserved = true;
                             else ([conflict])
                                 :Rollback Alternative SQL Transaction and Release Locks (0 Partial Reservations);
-                                :Exclude Conflicted Alternative Package from Candidates;
                             endif
                         endif
                     endif
