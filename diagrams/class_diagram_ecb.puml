@@ -181,16 +181,65 @@ package "common.protocol" {
 }
 
 package "common.entity" {
-  enum UserRole { SYSTEM_ADMIN; LOGISTICS_OFFICER; DISPATCHER; FIELD_COMMANDER; FIELD_CREW }
-  enum PersonnelRole { PARAMEDIC; HEAVY_MACHINERY_OPERATOR; FIREFIGHTER; HAZMAT_SPECIALIST; RESCUER; FIELD_COMMANDER }
-  enum EquipmentType { AMBULANCE; FIRE_TRUCK; BULLDOZER; DECONTAMINATION_TENT; GENERATOR }
-  enum EquipmentStatus { AVAILABLE; RESERVED; OUT_OF_SERVICE }
-  enum PersonnelStatus { AVAILABLE; RESERVED; UNAVAILABLE }
-  enum EventType { BUILDING_COLLAPSE; FIRE; TRAFFIC_ACCIDENT; HAZMAT_LEAK; NATURAL_DISASTER }
-  enum EventStatus { OPEN; CLOSED; CANCELLED }
-  enum TaskStatus { BLOCKED; READY; ACTIVE; COMPLETED; CANCELLED }
-  enum AllocationCriterion { GEOGRAPHIC_PROXIMITY; BALANCED_WORKLOAD }
-  enum ReportType { SLA_TIME_ADHERENCE; RESOURCE_UTILIZATION }
+  enum UserRole {
+    SYSTEM_ADMIN
+    LOGISTICS_OFFICER
+    DISPATCHER
+    FIELD_COMMANDER
+    FIELD_CREW
+  }
+  enum PersonnelRole {
+    PARAMEDIC
+    HEAVY_MACHINERY_OPERATOR
+    FIREFIGHTER
+    HAZMAT_SPECIALIST
+    RESCUER
+    FIELD_COMMANDER
+  }
+  enum EquipmentType {
+    AMBULANCE
+    FIRE_TRUCK
+    BULLDOZER
+    DECONTAMINATION_TENT
+    GENERATOR
+  }
+  enum EquipmentStatus {
+    AVAILABLE
+    RESERVED
+    OUT_OF_SERVICE
+  }
+  enum PersonnelStatus {
+    AVAILABLE
+    RESERVED
+    UNAVAILABLE
+  }
+  enum EventType {
+    BUILDING_COLLAPSE
+    FIRE
+    TRAFFIC_ACCIDENT
+    HAZMAT_LEAK
+    NATURAL_DISASTER
+  }
+  enum EventStatus {
+    OPEN
+    CLOSED
+    CANCELLED
+  }
+  enum TaskStatus {
+    BLOCKED
+    READY
+    ACTIVE
+    COMPLETED
+    CANCELLED
+  }
+  enum AllocationCriterion {
+    GEOGRAPHIC_PROXIMITY
+    BALANCED_WORKLOAD
+  }
+  enum ReportType {
+    SLA_TIME_ADHERENCE
+    RESOURCE_UTILIZATION
+  }
 
   class User <<entity>> {
     -userId : int
@@ -344,4 +393,95 @@ package "server.control" {
     +getAllEquipment() : List
     +updateEquipmentWithLock(id : int, status : EquipmentStatus, stationId : int, version : int, userId : int) : boolean
     +updatePersonnelStatus(personnelId : int, status : PersonnelStatus, userId : int) : void
-    +reportFieldFailure(equipmentId : int, taskId
+    +reportFieldFailure(equipmentId : int, taskId : int, reporterId : int) : void
+  }
+  class BillingController <<control>> {
+    +closeEventWithSettlement(eventId : int, dispatcherId : int) : BillingRecord
+    +calculateEventOperatingCost(eventId : int) : double
+  }
+  class BillingGatewayAdapter <<control>> {
+    -simulateRejectionMode : boolean
+    +submitSettlementRequest(eventId : int, totalCost : double) : String
+  }
+  class ReportController <<control>> {
+    -queryTimeoutSeconds : int
+    +validateAuthorization(role : UserRole, isScheduled : boolean) : boolean
+    +validateReportingPeriod(year : int, month : int) : boolean
+    +generateSLAReport(year : int, month : int, isScheduled : boolean) : SLAReport
+    +generateUtilizationReport(year : int, month : int) : ResourceUtilizationReport
+    +retrieveExistingReport(type : ReportType, year : int, month : int) : Report
+  }
+
+  AllocationStrategy <|-- ProximityAllocationStrategy
+  AllocationStrategy <|-- BalancedWorkloadAllocationStrategy
+
+  CrisisSyncServer "1" -- "1" AuthController : routes to
+  CrisisSyncServer "1" -- "1" TaskController : routes to
+  CrisisSyncServer "1" -- "1" ResourceAllocationController : routes to
+  CrisisSyncServer "1" -- "1" LogisticsController : routes to
+  CrisisSyncServer "1" -- "1" BillingController : routes to
+  CrisisSyncServer "1" -- "1" ReportController : routes to
+
+  ResourceAllocationController "1" o-- "1" AllocationStrategy : selects via
+  TaskController "1" -- "1" ResourceAllocationController : releases via
+  BillingController "1" -- "1" BillingGatewayAdapter : settles via
+}
+
+package "server.dao" {
+  class DBConnectionManager <<control>> {
+    -dbUrl : String
+    +getConnection() : Connection
+    +beginTransaction(conn : Connection) : void
+    +commit(conn : Connection) : void
+    +rollback(conn : Connection) : void
+  }
+  class ResourceDAO <<control>> {
+    +findAllEquipment() : List
+    +findAvailableResources() : List
+    +lockAndReservePackage(resourceIds : List, taskId : int) : boolean
+    +updateEquipmentWithLock(id : int, status : EquipmentStatus, stationId : int, version : int) : int
+    +releaseOperationalResources(taskId : int) : void
+  }
+  class TaskEventDAO <<control>> {
+    +saveOrUpdateEvent(event : EmergencyEvent) : EmergencyEvent
+    +findEventsByFilter(start : LocalDate, end : LocalDate, type : EventType, status : EventStatus) : List
+    +findTaskById(taskId : int) : Task
+    +saveTaskAndDependencies(task : Task, predIds : List) : void
+    +updateTaskStatusAndPromote(taskId : int, status : TaskStatus) : List
+  }
+  class ReportAuditDAO <<control>> {
+    +recordAuditEntry(entry : AuditLogEntry) : void
+    +findAuditTimeline(eventId : int) : List
+    +saveReport(report : Report) : void
+    +findReport(type : ReportType, year : int, month : int) : Report
+    +queryEligibleEventDurations(year : int, month : int) : Map
+  }
+  class UserBillingDAO <<control>> {
+    +findUserByUsername(username : String) : User
+    +saveUser(user : User) : void
+    +saveBillingRecord(record : BillingRecord) : void
+  }
+
+  ResourceDAO "1" -- "1" DBConnectionManager : uses
+  TaskEventDAO "1" -- "1" DBConnectionManager : uses
+  ReportAuditDAO "1" -- "1" DBConnectionManager : uses
+  UserBillingDAO "1" -- "1" DBConnectionManager : uses
+}
+
+Application <|-- CrisisSyncServerApp
+AbstractServer <|-- CrisisSyncServer
+ServerMonitorScreen "1" -- "1" CrisisSyncServer : monitors
+CrisisSyncServer "1" -- "0..*" CrisisMessage : handles
+DBConnectionManager "1" -- "0..*" Connection : manages
+
+AuthController "1" -- "1" UserBillingDAO : accesses
+BillingController "1" -- "1" UserBillingDAO : persists via
+BillingController "1" -- "1" TaskEventDAO : closes via
+TaskController "1" -- "1" TaskEventDAO : accesses
+TaskController "1" -- "1" ReportAuditDAO : logs via
+ResourceAllocationController "1" -- "1" ResourceDAO : locks via
+ResourceAllocationController "1" -- "1" ReportAuditDAO : logs via
+LogisticsController "1" -- "1" ResourceDAO : updates via
+LogisticsController "1" -- "1" ReportAuditDAO : logs via
+ReportController "1" -- "1" ReportAuditDAO : queries via
+@enduml
