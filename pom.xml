@@ -12,8 +12,14 @@
     <name>CrisisSync - Emergency Management System</name>
     <description>CrisisSync Emergency Management System for Course 61756.</description>
 
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+    </properties>
+
     <modules>
         <module>braude-ocsf-plus</module>
         <module>crisissync-common</module>
+        <module>crisissync-server</module>
     </modules>
 </project>
