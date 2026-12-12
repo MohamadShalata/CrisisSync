@@ -15,5 +15,6 @@
     <modules>
         <module>braude-ocsf-plus</module>
         <module>crisissync-common</module>
+        <module>crisissync-server</module>
     </modules>
 </project>

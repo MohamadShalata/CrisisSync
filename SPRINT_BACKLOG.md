@@ -70,7 +70,7 @@
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
 | :--- | :---: | :--- | :--- | :---: | :---: |
 | S3-T1 | PB-02, PB-03, PB-04 | Finalize carried-over Activity, ECB Class, Design Pattern & Sequence diagrams in `G2_Assignment2.vpp` | All Team | 6h | `In Progress` |
-| S3-T2 | PB-05 | Create MySQL database (`crisissync_proto` + `Equipment` table) & JDBC DAO layer | Mohamad | 4h | `In Progress` |
+| S3-T2 | PB-05 | Create MySQL database (`crisissync_proto` + `Equipment` table) & JDBC DAO layer | Mohamad | 4h | `Done` |
 | S3-T3 | PB-06 | Implement `CrisisSyncServer` extending `AbstractServer` (`braude-ocsf-plus`) | Amir | 4h | `Planned` |
 | S3-T4 | PB-05, PB-06 | Implement transactional pessimistic locking (`SELECT ... FOR UPDATE`) & Rollback on conflict | Mohamad & Amir | 5h | `Planned` |
 
