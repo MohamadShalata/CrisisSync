@@ -435,7 +435,14 @@ package "server.dao" {
     +commit(conn : Connection) : void
     +rollback(conn : Connection) : void
   }
-  class ResourceDAO <<control>> {
+ abstract class IResourceDAO <<control>> {
+     +findAllEquipment() : List
+     +findAvailableResources() : List
+     +lockAndReservePackage(resourceIds : List, taskId : int) : boolean
+     +updateEquipmentWithLock(id : int, status : EquipmentStatus, stationId : int, version : int) : int
+     +releaseOperationalResources(taskId : int) : void
+   }
+  class JdbcResourceDAO <<control>> {
     +findAllEquipment() : List
     +findAvailableResources() : List
     +lockAndReservePackage(resourceIds : List, taskId : int) : boolean
@@ -462,7 +469,9 @@ package "server.dao" {
     +saveBillingRecord(record : BillingRecord) : void
   }
 
-  ResourceDAO "1" -- "1" DBConnectionManager : uses
+  IResourceDAO <|-- JdbcResourceDAO
+
+  JdbcResourceDAO "1" -- "1" DBConnectionManager : uses
   TaskEventDAO "1" -- "1" DBConnectionManager : uses
   ReportAuditDAO "1" -- "1" DBConnectionManager : uses
   UserBillingDAO "1" -- "1" DBConnectionManager : uses
@@ -479,9 +488,9 @@ BillingController "1" -- "1" UserBillingDAO : persists via
 BillingController "1" -- "1" TaskEventDAO : closes via
 TaskController "1" -- "1" TaskEventDAO : accesses
 TaskController "1" -- "1" ReportAuditDAO : logs via
-ResourceAllocationController "1" -- "1" ResourceDAO : locks via
+ResourceAllocationController "1" -- "1" IResourceDAO : locks via
 ResourceAllocationController "1" -- "1" ReportAuditDAO : logs via
-LogisticsController "1" -- "1" ResourceDAO : updates via
+LogisticsController "1" -- "1" IResourceDAO : updates via
 LogisticsController "1" -- "1" ReportAuditDAO : logs via
 ReportController "1" -- "1" ReportAuditDAO : queries via
 @enduml

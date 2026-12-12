@@ -16,13 +16,14 @@ import java.util.List;
 
 /**
  * Data Access Object (DAO) for the equipment table in MySQL.
- * All 5 method signatures match ResourceDAO in class_diagram_ecb.puml exactly.
+ * All 5 method signatures match JdbcResourceDAO in class_diagram_ecb.puml exactly.
  */
-public class ResourceDAO {
+public class JdbcResourceDAO implements IResourceDAO {
 
     /**
      * Retrieves all equipment records ordered by equipment_id.
      */
+    @Override
     public List<Equipment> findAllEquipment() throws SQLException {
         String sql = "SELECT equipment_id, equipment_type, status, current_station_id, " +
                 "engine_hours, last_status_update, version " +
@@ -44,6 +45,7 @@ public class ResourceDAO {
     /**
      * Retrieves all currently available resources (used for READ/filter demonstration in prototype).
      */
+    @Override
     public List<Resource> findAvailableResources() throws SQLException {
         String sql = "SELECT equipment_id, equipment_type, status, current_station_id, " +
                 "engine_hours, last_status_update, version " +
@@ -65,6 +67,7 @@ public class ResourceDAO {
     /**
      * Full-system task package reservation (scheduled for Assignment 3 when Task and Personnel tables exist).
      */
+    @Override
     public boolean lockAndReservePackage(List<Integer> resourceIds, int taskId) throws SQLException {
         throw new UnsupportedOperationException(
                 "Task-level multi-resource reservation requires Task/Personnel tables (Assignment 3).");
@@ -75,6 +78,7 @@ public class ResourceDAO {
      *
      * @return 1 if the row was updated (winner), 0 if a race condition conflict occurred.
      */
+    @Override
     public int updateEquipmentWithLock(int id, EquipmentStatus status,
                                        int stationId, int version) throws SQLException {
         String sql;
@@ -103,6 +107,7 @@ public class ResourceDAO {
     /**
      * Full-system resource release upon task completion (scheduled for Assignment 3 when Task tables exist).
      */
+    @Override
     public void releaseOperationalResources(int taskId) throws SQLException {
         throw new UnsupportedOperationException(
                 "Task-level resource release requires Task/Personnel tables (Assignment 3).");

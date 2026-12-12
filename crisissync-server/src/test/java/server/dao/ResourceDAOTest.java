@@ -11,8 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ResourceDAOTest {
 
-    private final ResourceDAO resourceDAO = new ResourceDAO();
-
+    private final IResourceDAO resourceDAO = new JdbcResourceDAO();
     @Test
     void testFindAllEquipment() throws SQLException {
         List<Equipment> list = resourceDAO.findAllEquipment();
