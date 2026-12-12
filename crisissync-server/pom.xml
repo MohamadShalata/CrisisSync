@@ -14,20 +14,49 @@
     <artifactId>crisissync-server</artifactId>
     <name>CrisisSync Server</name>
 
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+    </properties>
+
     <dependencies>
+        <!-- Standalone Communication Framework -->
         <dependency>
             <groupId>il.ac.braude</groupId>
             <artifactId>braude-ocsf-plus</artifactId>
             <version>2.0.0</version>
         </dependency>
 
+        <!-- Shared Domain Entities & Protocol -->
         <dependency>
             <groupId>il.ac.braude</groupId>
             <artifactId>crisissync-common</artifactId>
             <version>1.0-SNAPSHOT</version>
         </dependency>
 
-        <!-- don't forget to add the dependencies for jbdc
-                -->
+        <!-- MySQL JDBC Driver (SERVER ONLY!) -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>9.5.0</version>
+        </dependency>
+
+        <!-- JUnit 5 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.11.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+            </plugin>
+        </plugins>
+    </build>
 </project>
