@@ -6,9 +6,12 @@ import common.entity.Resource;
 
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 
 public interface IResourceDAO {
     List<Equipment> findAllEquipment() throws SQLException;
+
+    Optional<Equipment> findEquipmentById(int id) throws SQLException;
 
     List<Resource> findAvailableResources() throws SQLException;
 

@@ -134,7 +134,8 @@
             <Button fx:id="updateButton"
                     text="Update Equipment"
                     prefWidth="200"
-                    disable="true"/>
+                    disable="true"
+                    onAction="#handleUpdateEquipment"/>
 
             <!-- Operation feedback -->
             <Label fx:id="feedbackLabel"

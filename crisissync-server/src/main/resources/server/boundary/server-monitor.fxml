@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml/1"
+            prefWidth="1000"
+            prefHeight="700">
+
+    <!-- Server header -->
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="15"
+              style="-fx-background-color: #eeeeee;">
+
+            <padding>
+                <Insets top="15" right="20"
+                        bottom="15" left="20"/>
+            </padding>
+
+            <Label text="CrisisSync Server Monitor"
+                   style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Label fx:id="portLabel"
+                   text="Port: 5555"/>
+
+            <Label fx:id="serverStatusLabel"
+                   text="Not Running"
+                   style="-fx-text-fill: red; -fx-font-weight: bold;"/>
+
+        </HBox>
+    </top>
+
+    <!-- Main monitoring area -->
+    <center>
+        <VBox spacing="15">
+
+            <padding>
+                <Insets top="20" right="20"
+                        bottom="20" left="20"/>
+            </padding>
+
+            <!-- Connected clients monitoring -->
+            <Label text="Client Connections"
+                   style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+
+            <TableView fx:id="clientTable"
+                       prefHeight="250"
+                       VBox.vgrow="ALWAYS">
+
+                <columns>
+
+                    <TableColumn fx:id="clientIdColumn"
+                                 text="Client ID"
+                                 prefWidth="180"/>
+
+                    <TableColumn fx:id="ipAddressColumn"
+                                 text="IP Address"
+                                 prefWidth="230"/>
+
+                    <TableColumn fx:id="hostnameColumn"
+                                 text="Hostname"
+                                 prefWidth="280"/>
+
+                    <TableColumn fx:id="connectionStatusColumn"
+                                 text="Connection Status"
+                                 prefWidth="240"/>
+
+                </columns>
+
+            </TableView>
+
+            <Separator/>
+
+            <!-- Live server audit log -->
+            <Label text="Concurrency &amp; Audit Log"
+                   style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+
+            <TextArea fx:id="auditLogArea"
+                      editable="false"
+                      wrapText="true"
+                      prefHeight="250"
+                      VBox.vgrow="ALWAYS"
+                      style="-fx-font-family: monospace;"/>
+
+        </VBox>
+    </center>
+
+</BorderPane>
