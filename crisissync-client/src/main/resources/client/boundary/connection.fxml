@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="client.boundary.ConnectionController"
+      alignment="CENTER"
+      spacing="15"
+      prefWidth="500"
+      prefHeight="350">
+
+    <padding>
+        <Insets top="25" bottom="25" left="40" right="40"/>
+    </padding>
+
+    <!-- Application title -->
+    <Label text="CrisisSync"
+           style="-fx-font-size: 28px; -fx-font-weight: bold;"/>
+
+    <Label text="Server Connection"
+           style="-fx-font-size: 18px;"/>
+
+    <!-- Server IP address input -->
+    <Label text="Server IP Address"/>
+
+    <TextField fx:id="ipField"
+               promptText="Enter server IP address"
+               maxWidth="300"/>
+
+    <!-- Server port input -->
+    <Label text="Server Port"/>
+
+    <TextField fx:id="portField"
+               promptText="Enter server port"
+               text="5555"
+               maxWidth="300"/>
+
+    <!-- Connection button -->
+    <Button fx:id="connectButton"
+            text="Connect"
+            prefWidth="150"
+            onAction="#handleConnect"/>
+
+    <!-- Connection status -->
+    <Label fx:id="statusLabel"
+           text="Disconnected"
+           style="-fx-text-fill: red;"/>
+
+</VBox>
