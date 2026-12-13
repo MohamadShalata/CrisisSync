@@ -13,7 +13,7 @@ public final class DBConnectionManager {
     private static final String DEFAULT_URL =
             "jdbc:mysql://localhost:3306/crisissync_proto?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
     private static final String DEFAULT_USER = "root";
-    private static final String DEFAULT_PASSWORD = "326564846";
+    private static final String DEFAULT_PASSWORD = "Bar04123@";
 
     private DBConnectionManager() {
         // Utility class; prevent instantiation
