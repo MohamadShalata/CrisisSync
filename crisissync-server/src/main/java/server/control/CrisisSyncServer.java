@@ -142,21 +142,37 @@ public class CrisisSyncServer extends EnhancedServer {
     }
 
     private MessageEnvelope handleUpdate(MessageEnvelope req, ConnectionToClient client) {
+
         String clientId = getSessionManager().getClientId(client);
+
+        // Validate the request payload
         if (!(req.getPayload() instanceof UpdateEquipmentRequest body)) {
+
+            log("[BAD REQUEST] " + clientId + " -> Invalid update payload");
+
             return MessageEnvelope.badRequest(req, "Update request body is required");
         }
+
+        // Validate numerical values
         if (body.equipmentId() <= 0 || body.newStationId() <= 0 || body.expectedVersion() <= 0) {
+
+            log("[BAD REQUEST] " + clientId + " -> Invalid equipment ID, station ID or version");
+
             return MessageEnvelope.badRequest(req, "Invalid equipment ID, station ID or version.");
         }
 
+        // Validate the requested equipment status
         EquipmentStatus targetStatus;
+
         try {
             targetStatus = EquipmentStatus.fromDbValue(body.newStatus());
+
         } catch (IllegalArgumentException ex) {
+
+            log("[BAD REQUEST] " + clientId + " -> Invalid equipment status");
+
             return MessageEnvelope.badRequest(req, "Invalid status: " + body.newStatus());
         }
-
         log("[WRITE] " + clientId + " requested UPDATE equipment #" + body.equipmentId()
                 + " -> status=" + targetStatus.getDbValue()
                 + ", station=" + body.newStationId()

@@ -9,7 +9,7 @@
       alignment="CENTER"
       spacing="15"
       prefWidth="500"
-      prefHeight="350">
+      prefHeight="420">
 
     <padding>
         <Insets top="25" bottom="25" left="40" right="40"/>
@@ -46,6 +46,11 @@
     <!-- Connection status -->
     <Label fx:id="statusLabel"
            text="Disconnected"
+           wrapText="true"
+           textAlignment="CENTER"
+           alignment="CENTER"
+           maxWidth="400"
+           minHeight="65"
            style="-fx-text-fill: red;"/>
 
 </VBox>

@@ -13,7 +13,7 @@ public final class DBConnectionManager {
     private static final String DEFAULT_URL =
             "jdbc:mysql://localhost:3306/crisissync_proto?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
     private static final String DEFAULT_USER = "root";
-    private static final String DEFAULT_PASSWORD = "Bar04123@";
+
 
     private DBConnectionManager() {
         // Utility class; prevent instantiation
@@ -27,8 +27,30 @@ public final class DBConnectionManager {
         return System.getenv().getOrDefault("DB_USER", DEFAULT_USER);
     }
 
+
+    /**
+     * Retrieves the MySQL password from the DB_PASSWORD environment variable.
+     *
+     * Before running ServerApplication or database-related tests,
+     * configure DB_PASSWORD with your local MySQL password
+     * under Run -> Edit Configurations -> Environment variables.
+     *
+     * Client applications do not require database credentials.
+     * The password is intentionally not hardcoded for security reasons.
+     */
     public static String getPassword() {
-        return System.getenv().getOrDefault("DB_PASSWORD", DEFAULT_PASSWORD);
+
+        // Retrieve the database password from the environment
+        String password = System.getenv("DB_PASSWORD");
+
+        // Ensure that the database password has been configured
+        if (password == null) {
+            throw new IllegalStateException(
+                    "DB_PASSWORD environment variable is not configured."
+            );
+        }
+
+        return password;
     }
 
     public static Connection getConnection() throws SQLException {

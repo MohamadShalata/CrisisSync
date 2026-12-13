@@ -36,32 +36,67 @@ public class ConnectionController {
             return;
         }
 
+        // Convert the port text into an integer
+        int port;
+
         try {
-            int port = Integer.parseInt(portText);
-
-            // Validate the port number
-            if (port < 1 || port > 65535) {
-                showError("Port must be between 1 and 65535.");
-                return;
-            }
-
-            // Create the client communication service
-            clientService = new CrisisClientService(ip, port);
-
-            // Establish the connection to the server
-            clientService.connect();
-
-            // Display successful connection feedback
-            statusLabel.setText("Connected successfully.");
-            statusLabel.setStyle("-fx-text-fill: green;");
-
-            openEquipmentDashboard();
-
+            port = Integer.parseInt(portText);
         } catch (NumberFormatException e) {
             showError("Please enter a valid port number.");
+            return;
+        }
+
+        // Validate the port number
+        if (port < 1 || port > 65535) {
+            showError("Port must be between 1 and 65535.");
+            return;
+        }
+
+        // Create the client communication service
+        clientService = new CrisisClientService(ip, port);
+
+        // Establish the connection to the server
+        try {
+            clientService.connect();
 
         } catch (IOException e) {
-            showError("Connection failed: " + e.getMessage());
+            clientService.disconnect();
+            clientService = null;
+
+            showError(
+                    "Unable to connect to the server.\n" +
+                    "Please check that the server is running " +
+                    "and that the IP address and port are correct."
+            );
+
+            System.err.println("Connection failed: " + e.getMessage());
+            return;
+        }
+
+        // Display successful connection feedback
+        statusLabel.setText("Connected successfully.");
+        statusLabel.setStyle("-fx-text-fill: green;");
+
+        // Open the equipment dashboard
+        try {
+            openEquipmentDashboard();
+
+        } catch (IOException e) {
+
+            // Remove callbacks before closing the connection
+            clientService.setOnDisconnected(null);
+            clientService.setOnEquipmentUpdated(null);
+
+            // Close the unused connection
+            clientService.disconnect();
+            clientService = null;
+
+            showError(
+                    "Unable to open the equipment dashboard.\n" +
+                            "Please try again."
+            );
+
+            System.err.println("Dashboard loading failed: " + e.getMessage());
         }
     }
 
@@ -72,6 +107,7 @@ public class ConnectionController {
     }
 
     private void openEquipmentDashboard() throws IOException {
+
 
         // Load the equipment dashboard
         FXMLLoader loader = new FXMLLoader(
@@ -88,6 +124,15 @@ public class ConnectionController {
 
         // Retrieve the current application window
         Stage stage = (Stage) ipField.getScene().getWindow();
+
+        // Disconnect cleanly when the user closes the application window
+        stage.setOnCloseRequest(event -> {
+            if (clientService != null) {
+                clientService.setOnDisconnected(null);
+                clientService.setOnEquipmentUpdated(null);
+                clientService.disconnect();
+            }
+        });
 
         // Replace the connection screen with the dashboard
         stage.setScene(new Scene(root));

@@ -20,6 +20,9 @@ public class EquipmentController {
 
     private CrisisClientService clientService;
 
+    // Indicates whether an equipment load is in progress
+    private boolean loadInProgress = false;
+
     // Indicates whether an equipment update is in progress
     private boolean updateInProgress = false;
 
@@ -140,8 +143,18 @@ public class EquipmentController {
             return;
         }
 
-        // Disable the button while waiting for the response
+        // Prevent overlapping load and update operations
+        if (loadInProgress || updateInProgress) {
+            return;
+        }
+
+        // Disable operations while waiting for the response
+        loadInProgress = true;
         loadEquipmentButton.setDisable(true);
+        updateButton.setDisable(true);
+        equipmentTable.setDisable(true);
+        statusComboBox.setDisable(true);
+        stationIdField.setDisable(true);
 
         feedbackLabel.setText("Loading equipment...");
         feedbackLabel.setStyle("-fx-text-fill: blue;");
@@ -151,12 +164,23 @@ public class EquipmentController {
             // update the GUI on the JavaFX Application Thread
             Platform.runLater(() -> {
 
+                // The loading operation has finished
+                loadInProgress = false;
+
                 // Check that the connection is still active
                 if (!clientService.isConnected()) {
                     return;
                 }
 
+                // Restore the equipment controls
                 loadEquipmentButton.setDisable(false);
+                equipmentTable.setDisable(false);
+                statusComboBox.setDisable(false);
+                stationIdField.setDisable(false);
+
+                updateButton.setDisable(
+                        equipmentTable.getSelectionModel().getSelectedItem() == null
+                );
 
                 // Handle an unsuccessful request
                 if (error != null) {
@@ -190,8 +214,8 @@ public class EquipmentController {
             return;
         }
 
-        // Prevent multiple simultaneous updates from this client
-        if (updateInProgress) {
+        // Prevent updates while another operation is in progress
+        if (updateInProgress || loadInProgress) {
             return;
         }
 
@@ -281,7 +305,12 @@ public class EquipmentController {
                 // Handle a successful update
                 if (response.isOk()) {
 
-                    // Refresh the editing snapshot after a successful update
+                    // Apply the updated equipment returned by the server
+                    if (response.getPayload() instanceof EquipmentDTO updatedEquipment) {
+                        applyEquipmentUpdate(updatedEquipment);
+                    }
+
+                    // Refresh the editing snapshot using the latest table data
                     refreshEditingEquipment();
 
                     feedbackLabel.setText(
@@ -290,7 +319,6 @@ public class EquipmentController {
 
                     feedbackLabel.setStyle("-fx-text-fill: green;");
                 }
-
                 // Handle an optimistic locking conflict
                 else if (response.getStatus() == ResponseStatus.CONFLICT) {
 
@@ -305,6 +333,13 @@ public class EquipmentController {
                     showConflictAlert(
                             response.getErrorMessage() + "\n\nReview the latest equipment information before trying again."
                     );
+                }
+                // Handle other unsuccessful server responses
+                else {
+                    feedbackLabel.setText(
+                            "Update failed: " + response.getErrorMessage()
+                    );
+                    feedbackLabel.setStyle("-fx-text-fill: red;");
                 }
             });
         });
@@ -354,39 +389,37 @@ public class EquipmentController {
 
     private void applyEquipmentUpdate(EquipmentDTO updatedEquipment) {
 
+        // Remember the currently selected equipment
+        EquipmentDTO selectedEquipment = equipmentTable.getSelectionModel().getSelectedItem();
+
         // Search for the corresponding equipment in the table
         for (int i = 0; i < equipmentTable.getItems().size(); i++) {
             EquipmentDTO currentEquipment = equipmentTable.getItems().get(i);
-
             if (currentEquipment.equipmentId() == updatedEquipment.equipmentId()) {
-
                 // Ignore duplicate or outdated notifications
                 if (updatedEquipment.version() <= currentEquipment.version()) {
                     return;
                 }
-
-                // Remember whether this equipment is currently selected
-                boolean wasSelected = equipmentTable.getSelectionModel().getSelectedIndex() == i;
-
                 applyingTableUpdate = true;
-
                 try {
-
                     // Replace the outdated equipment record
                     equipmentTable.getItems().set(i, updatedEquipment);
-
-                    // Preserve the selection without resetting the form
-                    if (wasSelected) {equipmentTable.getSelectionModel().clearAndSelect(i);
+                    // Restore selection using the equipment ID
+                    if (selectedEquipment != null) {
+                        for (int j = 0; j < equipmentTable.getItems().size(); j++) {
+                            if (equipmentTable.getItems().get(j).equipmentId() == selectedEquipment.equipmentId()) {
+                                equipmentTable.getSelectionModel().clearAndSelect(j);
+                                break;
+                            }
+                        }
                     }
 
                 } finally {
                     applyingTableUpdate = false;
                 }
-
                 return;
             }
         }
-
         // Add the equipment if it is not already displayed
         equipmentTable.getItems().add(updatedEquipment);
     }
@@ -419,7 +452,7 @@ public class EquipmentController {
 
         stationIdField.setText(String.valueOf(selectedEquipment.currentStationId()));
 
-        updateButton.setDisable(clientService == null || !clientService.isConnected() || updateInProgress);
+        updateButton.setDisable(clientService == null || !clientService.isConnected() || updateInProgress || loadInProgress);
     }
 
     public void setClientService(CrisisClientService clientService) {

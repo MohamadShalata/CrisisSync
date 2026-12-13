@@ -40,10 +40,16 @@ public class ServerApplication extends Application {
         // Create and start the OCSF server
         server = new CrisisSyncServer(PORT);
 
+
+        // The server calls this method whenever a client's connection status changes.
+        server.setOnClientStatusChanged(controller::updateClientConnection);
+
+        // The server calls this method whenever a new log message is generated.
+        server.setOnLog(controller::appendAuditLog);
+
         try {
             server.listen();
             controller.updateServerStatus(true, PORT);
-            controller.appendAuditLog("[SERVER] Listening on port " + PORT);
 
         } catch (IOException e) {
 
