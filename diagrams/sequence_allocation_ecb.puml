@@ -1,0 +1,210 @@
+@startuml
+title CrisisSync - Sequence Diagram 1: Resource Package Allocation, Race Condition & Task Lifecycle (ECB)
+autonumber
+skinparam shadowing false
+
+actor "Dispatcher" as disp
+actor "FieldCommander" as cmdr
+participant "dispScreen:DispatcherScreen" as dispScreen <<boundary>>
+participant "cmdrScreen:FieldCommanderScreen" as cmdrScreen <<boundary>>
+participant "allocClientCtrl:TaskAllocationClientController" as allocClientCtrl <<control>>
+participant "cmdrClientCtrl:FieldCommanderClientController" as cmdrClientCtrl <<control>>
+participant "client1:CrisisSyncClient" as client1 <<control>>
+participant "client2:CrisisSyncClient" as client2 <<control>>
+participant "server:CrisisSyncServer" as server <<control>>
+participant "monitorScreen:ServerMonitorScreen" as monitor <<boundary>>
+participant "taskCtrl:TaskController" as taskCtrl <<control>>
+participant "allocCtrl:ResourceAllocationController" as allocCtrl <<control>>
+participant "strategy:AllocationStrategy" as strategy <<control>>
+participant "resDAO:JdbcResourceDAO" as resDAO <<control>>
+participant "taskDAO:TaskEventDAO" as taskDAO <<control>>
+participant "dbMgr:DBConnectionManager" as dbMgr <<control>>
+participant "auditDAO:ReportAuditDAO" as auditDAO <<control>>
+participant "auditEntry:AuditLogEntry" as auditEntry <<entity>>
+
+alt Scenario A & B: Resource Allocation & Concurrent Race Condition (REQ-01..08)
+  disp -> dispScreen : clickAutoAllocate(taskId, criterion)
+  activate dispScreen
+  dispScreen -> allocClientCtrl : requestAutomaticAllocation(taskId, criterion)
+  activate allocClientCtrl
+  allocClientCtrl -> client1 : sendRequest(msg)
+  activate client1
+  client1 -> server : handleMessageFromClient(msg, clientConn1)
+  activate server
+
+  server -> taskCtrl : validateTaskReady(taskId)
+  activate taskCtrl
+  taskCtrl -> taskDAO : findTaskById(taskId)
+  activate taskDAO
+  taskDAO --> taskCtrl : task
+  deactivate taskDAO
+  taskCtrl --> server : true
+  deactivate taskCtrl
+
+  server -> allocCtrl : allocateAutomatically(taskId, criterion, dispatcherId)
+  activate allocCtrl
+  allocCtrl -> allocCtrl : setAllocationStrategy(strategy)
+
+  loop up to maxAlternativeAttempts (2 fallback retries on conflict)
+    allocCtrl -> resDAO : findAvailableResources()
+    activate resDAO
+    resDAO --> allocCtrl : availablePool
+    deactivate resDAO
+
+    allocCtrl -> strategy : selectCandidatePackage(task, availablePool, excludedIds)
+    activate strategy
+    strategy --> allocCtrl : pkg
+    deactivate strategy
+
+    allocCtrl -> allocCtrl : validatePackage(pkg)
+
+    allocCtrl -> resDAO : lockAndReservePackage(resourceIds, taskId)
+    activate resDAO
+    resDAO -> dbMgr : getConnection()
+    activate dbMgr
+    dbMgr --> resDAO : conn
+    resDAO -> dbMgr : beginTransaction(conn)
+    deactivate dbMgr
+
+    alt Client 1 Wins Lock [All Resources Available - Scenario A]
+      resDAO -> dbMgr : commit(conn)
+      activate dbMgr
+      deactivate dbMgr
+      resDAO --> allocCtrl : true
+      deactivate resDAO
+
+      allocCtrl -> taskDAO : updateTaskStatusAndPromote(taskId, ACTIVE)
+      activate taskDAO
+      taskDAO --> allocCtrl : updatedTasks
+      deactivate taskDAO
+
+      create auditEntry
+      allocCtrl -> auditEntry : <<create>> AuditLogEntry(entityType, taskId, action, dispatcherId)
+      allocCtrl -> auditDAO : recordAuditEntry(auditEntry)
+      activate auditDAO
+      deactivate auditDAO
+
+      allocCtrl --> server : true
+      server -> server : broadcastUpdate(liveMsg)
+      server -> client1 : sendToAllClients(liveMsg)
+      server -> client2 : sendToAllClients(liveMsg)
+      client1 -> client1 : handleMessageFromServer(liveMsg)
+      client1 -> allocClientCtrl : onLiveUpdateReceived(liveMsg)
+      allocClientCtrl -> dispScreen : displayLiveEventsAndTaskTree(data)
+
+    else Client 2 Concurrent Race Condition [Resource Locked - Scenario B]
+      client2 -> server : handleMessageFromClient(reqMsg2, clientConn2)
+      activate client2
+      server -> allocCtrl : allocateManually(taskId2, resourceIds, dispatcherId2)
+      allocCtrl -> resDAO : lockAndReservePackage(resourceIds, taskId2)
+      activate resDAO
+      resDAO -> dbMgr : rollback(conn)
+      activate dbMgr
+      deactivate dbMgr
+      resDAO --> allocCtrl : false
+      deactivate resDAO
+
+      allocCtrl --> server : false
+      server -> server : logConcurrencyEvent("Conflict rejected & rolled back")
+      server -> monitor : appendConcurrencyLog(entry)
+      activate monitor
+      deactivate monitor
+      server -> client2 : sendToClient(conflictMsg)
+      client2 -> client2 : handleMessageFromServer(conflictMsg)
+      client2 -> allocClientCtrl : onLiveUpdateReceived(conflictMsg)
+      deactivate client2
+      allocClientCtrl -> dispScreen : displayConflictAlert("Resource conflict - rolled back")
+    end
+  end
+
+  deactivate allocCtrl
+  deactivate server
+  deactivate client1
+  deactivate allocClientCtrl
+  deactivate dispScreen
+
+else Scenario C: Task Cancellation & Resource Release
+  disp -> dispScreen : confirmDependentCancellation(count)
+  activate dispScreen
+  dispScreen -> allocClientCtrl : cancelTask(taskId)
+  activate allocClientCtrl
+  allocClientCtrl -> client1 : sendRequest(cancelMsg)
+  activate client1
+  client1 -> server : handleMessageFromClient(cancelMsg, clientConn1)
+  activate server
+  server -> taskCtrl : cancelTaskWithDependents(taskId, dispatcherId)
+  activate taskCtrl
+  taskCtrl -> allocCtrl : releaseOperationalResources(taskId)
+  activate allocCtrl
+  allocCtrl -> resDAO : releaseOperationalResources(taskId)
+  activate resDAO
+  deactivate resDAO
+  deactivate allocCtrl
+  taskCtrl -> taskDAO : updateTaskStatusAndPromote(taskId, CANCELLED)
+  activate taskDAO
+  taskDAO --> taskCtrl : cancelledList
+  deactivate taskDAO
+  taskCtrl -> auditDAO : recordAuditEntry(auditEntry)
+  activate auditDAO
+  deactivate auditDAO
+  taskCtrl --> server : cancelledCount
+  deactivate taskCtrl
+  server -> server : broadcastUpdate(liveMsg)
+  server -> client1 : sendToAllClients(liveMsg)
+  server -> client2 : sendToAllClients(liveMsg)
+  deactivate server
+  client1 -> client1 : handleMessageFromServer(liveMsg)
+  client1 -> allocClientCtrl : onLiveUpdateReceived(liveMsg)
+  deactivate client1
+  allocClientCtrl -> dispScreen : displayLiveEventsAndTaskTree(data)
+  deactivate allocClientCtrl
+  deactivate dispScreen
+
+else Scenario D: Task Completion, Resource Release & Dependent Promotion (REQ-04, REQ-09)
+  cmdr -> cmdrScreen : clickReportCompletion(taskId)
+  activate cmdrScreen
+  cmdrScreen -> cmdrClientCtrl : reportTaskCompletion(taskId)
+  activate cmdrClientCtrl
+  cmdrClientCtrl -> client1 : sendRequest(completeMsg)
+  activate client1
+  client1 -> server : handleMessageFromClient(completeMsg, clientConn1)
+  activate server
+  server -> taskCtrl : completeTask(taskId, commanderId)
+  activate taskCtrl
+
+  alt Authorized Designated Field Commander & Task Active
+    taskCtrl -> allocCtrl : releaseOperationalResources(taskId)
+    activate allocCtrl
+    allocCtrl -> resDAO : releaseOperationalResources(taskId)
+    activate resDAO
+    deactivate resDAO
+    deactivate allocCtrl
+    taskCtrl -> taskDAO : updateTaskStatusAndPromote(taskId, COMPLETED)
+    activate taskDAO
+    taskDAO --> taskCtrl : promotedTasks
+    deactivate taskDAO
+    taskCtrl -> taskCtrl : promoteDependentTasks(taskId)
+    taskCtrl -> auditDAO : recordAuditEntry(auditEntry)
+    activate auditDAO
+    deactivate auditDAO
+    taskCtrl --> server : true
+    server -> server : broadcastUpdate(liveMsg)
+    server -> client1 : sendToAllClients(liveMsg)
+    server -> client2 : sendToAllClients(liveMsg)
+    client1 -> client1 : handleMessageFromServer(liveMsg)
+    client1 -> cmdrClientCtrl : onLiveUpdateReceived(liveMsg)
+    cmdrClientCtrl -> cmdrScreen : displayAssignedEventsAndTasks(data)
+  else Unauthorized Commander or Invalid Task State (REQ-09)
+    taskCtrl --> server : false
+    deactivate taskCtrl
+    server -> client1 : sendToClient(errorMsg)
+    deactivate server
+    client1 -> client1 : handleMessageFromServer(errorMsg)
+    client1 -> cmdrClientCtrl : onLiveUpdateReceived(errorMsg)
+    deactivate client1
+    cmdrClientCtrl -> cmdrScreen : displayCompletionError("Unauthorized completion request")
+    deactivate cmdrClientCtrl
+    deactivate cmdrScreen
+  end
+end
+@enduml

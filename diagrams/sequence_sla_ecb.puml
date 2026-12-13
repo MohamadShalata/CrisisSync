@@ -1,0 +1,133 @@
+@startuml
+title CrisisSync - Sequence Diagram 2: SLA Report Generation & Viewing (ECB)
+autonumber
+skinparam shadowing false
+
+actor "SystemAdministrator" as admin
+actor "MonthlyReportScheduler" as scheduler
+participant "adminScreen:AdminReportScreen" as adminScreen <<boundary>>
+participant "reportClientCtrl:AdminReportClientController" as reportClientCtrl <<control>>
+participant "client:CrisisSyncClient" as client <<control>>
+participant "server:CrisisSyncServer" as server <<control>>
+participant "reportCtrl:ReportController" as reportCtrl <<control>>
+participant "reportDAO:ReportAuditDAO" as reportDAO <<control>>
+participant "slaReport:SLAReport" as slaReport <<entity>>
+participant "scheduledReport:SLAReport" as scheduledReport <<entity>>
+
+alt Interactive Request: On-Demand Past-Month Generation or Viewing (REQ-12..16)
+  admin -> adminScreen : selectReportAndSubmit(SLA_TIME_ADHERENCE, year, month)
+  activate adminScreen
+  adminScreen -> reportClientCtrl : requestReport(SLA_TIME_ADHERENCE, year, month, generateNew)
+  activate reportClientCtrl
+  reportClientCtrl -> reportClientCtrl : startRequestTimer()
+  reportClientCtrl -> client : sendRequest(reportMsg)
+  activate client
+  client -> server : handleMessageFromClient(reportMsg, clientConn)
+  activate server
+  server -> reportCtrl : validateAuthorization(role, false)
+  activate reportCtrl
+
+  alt Unauthorized User Role (REQ-16)
+    reportCtrl --> server : false
+    server -> client : sendToClient(deniedMsg)
+    client -> client : handleMessageFromServer(deniedMsg)
+    client -> reportClientCtrl : handleReportResponse(deniedMsg)
+    reportClientCtrl -> adminScreen : displayErrorAndEnableRetry("Access Denied: System Admin only")
+
+  else Authorized System Administrator
+    reportCtrl --> server : true
+    server -> reportCtrl : validateReportingPeriod(year, month)
+
+    alt Invalid Reporting Period
+      reportCtrl --> server : false
+      server -> client : sendToClient(invalidPeriodMsg)
+      client -> client : handleMessageFromServer(invalidPeriodMsg)
+      client -> reportClientCtrl : handleReportResponse(invalidPeriodMsg)
+      reportClientCtrl -> adminScreen : displayErrorAndEnableRetry("Invalid reporting period")
+
+    else Valid Past Calendar Month
+      reportCtrl --> server : true
+
+      alt generateNew == true [On-Demand SLA Generation]
+        server -> reportCtrl : generateSLAReport(year, month, false)
+        reportCtrl -> reportDAO : queryEligibleEventDurations(year, month)
+        activate reportDAO
+
+        alt Query Succeeds Within 5.0s & Eligible Events Found (REQ-13, REQ-14)
+          reportDAO --> reportCtrl : durationMap
+          deactivate reportDAO
+          create slaReport
+          reportCtrl -> slaReport : <<create>> SLAReport(year, month, durationMap)
+          reportCtrl -> reportDAO : saveReport(slaReport)
+          activate reportDAO
+          deactivate reportDAO
+          reportCtrl --> server : slaReport
+          server -> client : sendToClient(successMsg)
+          client -> client : handleMessageFromServer(successMsg)
+          client -> reportClientCtrl : handleReportResponse(successMsg)
+          reportClientCtrl -> adminScreen : displayReport(slaReport)
+
+        else 0 Eligible Events Found (REQ-15 Empty State)
+          reportDAO --> reportCtrl : emptyMap
+          deactivate reportDAO
+          reportCtrl --> server : null
+          server -> client : sendToClient(emptyMsg)
+          client -> client : handleMessageFromServer(emptyMsg)
+          client -> reportClientCtrl : handleReportResponse(emptyMsg)
+          reportClientCtrl -> adminScreen : displayErrorAndEnableRetry("No eligible events for selected month")
+
+        else Query Exceeds 5.0s Threshold (REQ-15 Timeout)
+          deactivate reportDAO
+          reportClientCtrl -> reportClientCtrl : handleTimeout()
+          reportClientCtrl -> adminScreen : displayErrorAndEnableRetry("SLA query timed out (5.0s) - retry or change month")
+        end
+
+      else generateNew == false [View Existing Stored Report]
+        server -> reportCtrl : retrieveExistingReport(SLA_TIME_ADHERENCE, year, month)
+        reportCtrl -> reportDAO : findReport(SLA_TIME_ADHERENCE, year, month)
+        activate reportDAO
+        reportDAO --> reportCtrl : existingReport
+        deactivate reportDAO
+
+        alt Report Exists
+          reportCtrl --> server : existingReport
+          server -> client : sendToClient(successMsg)
+          client -> client : handleMessageFromServer(successMsg)
+          client -> reportClientCtrl : handleReportResponse(successMsg)
+          reportClientCtrl -> adminScreen : displayReport(existingReport)
+        else Report Not Found
+          reportCtrl --> server : null
+          server -> client : sendToClient(notFoundMsg)
+          client -> client : handleMessageFromServer(notFoundMsg)
+          client -> reportClientCtrl : handleReportResponse(notFoundMsg)
+          reportClientCtrl -> adminScreen : displayErrorAndEnableRetry("Report not found for selected month")
+        end
+      end
+    end
+  end
+  deactivate reportCtrl
+  deactivate server
+  deactivate client
+  deactivate reportClientCtrl
+  deactivate adminScreen
+
+else Scheduled Automatic End-of-Month Generation (REQ-11, REQ-16)
+  scheduler -> reportCtrl : validateAuthorization(SYSTEM_ADMIN, true)
+  activate reportCtrl
+  reportCtrl --> scheduler : true
+  scheduler -> reportCtrl : generateSLAReport(year, month, true)
+  reportCtrl -> reportDAO : queryEligibleEventDurations(year, month)
+  activate reportDAO
+  reportDAO --> reportCtrl : durationMap
+  deactivate reportDAO
+  opt eligible events exist
+    create scheduledReport
+    reportCtrl -> scheduledReport : <<create>> SLAReport(year, month, durationMap)
+    reportCtrl -> reportDAO : saveReport(scheduledReport)
+    activate reportDAO
+    deactivate reportDAO
+  end
+  reportCtrl --> scheduler : scheduledReport
+  deactivate reportCtrl
+end
+@enduml

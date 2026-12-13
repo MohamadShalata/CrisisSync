@@ -25,21 +25,33 @@ CrisisSync follows a strict 3-Tier / Layered Client-Server architecture over LAN
 - **Consequences:** All workstations receive identical validation against the single SQL source of truth, race conditions are prevented atomically, and future Phase 2 Web/Mobile clients can reuse the exact same server logic without duplication.
 
 ---
-
 ## 3. UML 2.5 Behavioral & Structural Diagrams
-*(To be embedded upon Visual Paradigm export)*
+
 - **Activity Diagram 1 — Resource Package Allocation & Task Completion:**
 
-  ![Activity Diagram 1 — Resource Package Allocation & Task Completion](diagrams/activity_allocation.jpg) 
-- **Activity Diagram 2 — SLA Report Generation and viewing :**
-  ![Activity Diagram 2 — On-Demand SLA Report Generation](diagrams/activity_SLA_report.jpg)
+![Activity Diagram 1 — Resource Package Allocation & Task Completion](diagrams/activity_allocation.jpg)
+
+- **Activity Diagram 2 — SLA Report Generation and Viewing:**
+
+![Activity Diagram 2 — On-Demand SLA Report Generation](diagrams/activity_SLA_report.jpg)
 
 - **ECB Class Diagram (with Design Pattern):**
 
-  ![CrisisSync Full ECB Class Diagram](diagrams/class_diagram_ecb.jpg)
-- **ECB Sequence Diagrams:** `diagrams/sequence_allocation_ecb.png`, `diagrams/sequence_sla_ecb.png`
+![CrisisSync Full ECB Class Diagram](diagrams/class_diagram_ecb.png)
 
----
+- **ECB Sequence Diagram 1 — Resource Allocation, Race Condition & Task Lifecycle:**
+
+![ECB Sequence Diagram 1 — Resource Allocation & Race Condition](diagrams/sequence_allocation_ecb.png)
+
+- **ECB Sequence Diagram 2 — SLA Report Generation & Viewing:**
+
+
+![ECB Sequence Diagram 2 — SLA Report Generation & Viewing](diagrams/sequence_sla_ecb.png)
+
+
+
+
+
 
 ## 4. ECB Component Responsibility & Design Pattern
 
