@@ -13,6 +13,7 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Data Access Object (DAO) for the equipment table in MySQL.
@@ -40,6 +41,36 @@ public class JdbcResourceDAO implements IResourceDAO {
             }
         }
         return equipmentList;
+    }
+
+    /**
+     * Retrieves a specific equipment record by its ID.
+     */
+    @Override
+    public Optional<Equipment> findEquipmentById(int id)
+            throws SQLException {
+
+        String sql = "SELECT equipment_id, equipment_type, status, " +
+                "current_station_id, engine_hours, last_status_update, " +
+                "version FROM equipment WHERE equipment_id = ?";
+
+        try (Connection conn = DBConnectionManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            // Set the equipment ID in the SQL query
+            ps.setInt(1, id);
+
+            try (ResultSet rs = ps.executeQuery()) {
+
+                // Convert the retrieved database record into an Equipment object
+                if (rs.next()) {
+                    return Optional.of(mapRowToEquipment(rs));
+                }
+            }
+        }
+
+        // No equipment was found with the requested ID
+        return Optional.empty();
     }
 
     /**
