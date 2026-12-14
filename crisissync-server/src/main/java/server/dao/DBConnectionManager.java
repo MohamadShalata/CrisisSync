@@ -13,7 +13,7 @@ public final class DBConnectionManager {
     private static final String DEFAULT_URL =
             "jdbc:mysql://localhost:3306/crisissync_proto?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
     private static final String DEFAULT_USER = "root";
-    private static final String DEFAULT_PASSWORD = "Bar04123@";
+    private static final String DEFAULT_PASSWORD = "326564846";
 
     private static volatile String configuredUrl;
     private static volatile String configuredUser;
@@ -66,20 +66,41 @@ public final class DBConnectionManager {
     }
 
     public static void beginTransaction(Connection conn) throws SQLException {
-        if (conn != null) {
+        if (conn != null && conn.getAutoCommit()) {
             conn.setAutoCommit(false);
         }
     }
 
     public static void commit(Connection conn) throws SQLException {
         if (conn != null) {
-            conn.commit();
+            try {
+                conn.commit();
+            } finally {
+                conn.setAutoCommit(true);
+            }
         }
     }
 
     public static void rollback(Connection conn) throws SQLException {
         if (conn != null) {
-            conn.rollback();
+            try {
+                conn.rollback();
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        }
+    }
+
+    /**
+     * Safely rolls back a transaction inside catch blocks without masking the original exception.
+     */
+    public static void rollbackQuietly(Connection conn) {
+        if (conn != null) {
+            try {
+                rollback(conn);
+            } catch (SQLException ignored) {
+                // Ignore secondary rollback errors so the primary exception is preserved
+            }
         }
     }
 }

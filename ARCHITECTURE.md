@@ -31,7 +31,7 @@ CrisisSync follows a strict 3-Tier / Layered Client-Server architecture over LAN
 
 - **Activity Diagram 1 — Resource Package Allocation & Task Completion:**
 
-![Activity Diagram 1 — Resource Package Allocation & Task Completion](diagrams/activity_allocation.jpg)
+![Activity Diagram 1 — Resource Package Allocation & Task Completion](diagrams/activity_allocation.png)
 
 - **Activity Diagram 2 — SLA Report Generation and Viewing:**
 

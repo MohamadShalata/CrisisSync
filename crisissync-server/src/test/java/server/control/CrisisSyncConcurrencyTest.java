@@ -225,6 +225,17 @@ class CrisisSyncConcurrencyTest {
                     .map(this::copy)
                     .toList();
         }
+        @Override
+        public synchronized List<Equipment> findEquipmentByStatus(EquipmentStatus status) {
+            if (status == null) {
+                return findAllEquipment();
+            }
+            return store.values().stream()
+                    .filter(e -> e.getStatus() == status)
+                    .sorted(Comparator.comparingInt(Equipment::getResourceId))
+                    .map(this::copy)
+                    .toList();
+        }
 
         @Override
         public synchronized Optional<Equipment> findEquipmentById(int id) {

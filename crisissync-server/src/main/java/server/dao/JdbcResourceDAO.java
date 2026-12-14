@@ -16,13 +16,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Data Access Object (DAO) for the Equipment table in MySQL.
- * All core method signatures match JdbcResourceDAO in class_diagram_ecb.puml.
+ * DAO for managing Equipment records in MySQL.
  */
 public class JdbcResourceDAO implements IResourceDAO {
 
     /**
-     * Retrieves all equipment records ordered by equipment_id.
+     * Gets all equipment ordered by ID.
      */
     @Override
     public List<Equipment> findAllEquipment() throws SQLException {
@@ -44,12 +43,10 @@ public class JdbcResourceDAO implements IResourceDAO {
     }
 
     /**
-     * Retrieves a specific equipment record by its ID.
+     * Finds a single equipment item by its ID.
      */
     @Override
-    public Optional<Equipment> findEquipmentById(int id)
-            throws SQLException {
-
+    public Optional<Equipment> findEquipmentById(int id) throws SQLException {
         String sql = "SELECT equipment_id, equipment_type, status, " +
                 "current_station_id, engine_hours, last_status_update, " +
                 "version FROM Equipment WHERE equipment_id = ?";
@@ -65,12 +62,11 @@ public class JdbcResourceDAO implements IResourceDAO {
                 }
             }
         }
-
         return Optional.empty();
     }
 
     /**
-     * Retrieves equipment records matching a specific status.
+     * Filters equipment by status (returns all if status is null).
      */
     @Override
     public List<Equipment> findEquipmentByStatus(EquipmentStatus status) throws SQLException {
@@ -99,7 +95,7 @@ public class JdbcResourceDAO implements IResourceDAO {
     }
 
     /**
-     * Retrieves all currently available resources (used for READ/filter demonstration in prototype).
+     * Gets all currently available equipment.
      */
     @Override
     public List<Resource> findAvailableResources() throws SQLException {
@@ -121,7 +117,7 @@ public class JdbcResourceDAO implements IResourceDAO {
     }
 
     /**
-     * Full-system task package reservation (scheduled for Assignment 3 when Task and Personnel tables exist).
+     * Multi-resource reservation (scheduled for Assignment 3).
      */
     @Override
     public boolean lockAndReservePackage(List<Integer> resourceIds, int taskId) throws SQLException {
@@ -130,40 +126,79 @@ public class JdbcResourceDAO implements IResourceDAO {
     }
 
     /**
-     * Atomically updates equipment status and station using Optimistic Locking.
-     * - Transitioning TO 'Reserved' strictly enforces status = 'Available' AND version = ?.
-     * - Transitioning TO 'Available' or 'OutOfService' enforces version = ? to prevent lost updates.
-     *
-     * @return 1 if the row was updated (winner), 0 if a race condition or state conflict occurred.
+     * Updates equipment status and station safely using a pessimistic row lock.
      */
     @Override
     public int updateEquipmentWithLock(int id, EquipmentStatus status,
                                        int stationId, int version) throws SQLException {
-        String sql;
-        if (status == EquipmentStatus.RESERVED) {
-            sql = "UPDATE Equipment " +
-                    "SET status = ?, current_station_id = ?, last_status_update = NOW(), version = version + 1 " +
-                    "WHERE equipment_id = ? AND status = 'Available' AND version = ?";
-        } else {
-            sql = "UPDATE Equipment " +
-                    "SET status = ?, current_station_id = ?, last_status_update = NOW(), version = version + 1 " +
-                    "WHERE equipment_id = ? AND version = ?";
-        }
 
-        try (Connection conn = DBConnectionManager.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
+        String lockSql = "SELECT status, current_station_id, version FROM Equipment WHERE equipment_id = ? FOR UPDATE";
+        String updateSql = "UPDATE Equipment " +
+                "SET status = ?, current_station_id = ?, version = version + 1, last_status_update = NOW() " +
+                "WHERE equipment_id = ?";
 
-            ps.setString(1, status.getDbValue());
-            ps.setInt(2, stationId);
-            ps.setInt(3, id);
-            ps.setInt(4, version);
+        Connection conn = null;
+        try {
+            conn = DBConnectionManager.getConnection();
+            DBConnectionManager.beginTransaction(conn);
 
-            return ps.executeUpdate();
+            // Lock the row in MySQL until this transaction finishes
+            try (PreparedStatement lockPs = conn.prepareStatement(lockSql)) {
+                lockPs.setInt(1, id);
+                try (ResultSet rs = lockPs.executeQuery()) {
+                    if (!rs.next()) {
+                        DBConnectionManager.rollback(conn);
+                        return 0; // Equipment not found
+                    }
+
+                    EquipmentStatus currentStatus = EquipmentStatus.fromDbValue(rs.getString("status"));
+                    int currentStation = rs.getInt("current_station_id");
+                    int currentVersion = rs.getInt("version");
+
+                    // Reject if another client already updated this row
+                    if (currentVersion != version) {
+                        DBConnectionManager.rollback(conn);
+                        return 0;
+                    }
+
+                    // Only available equipment can be reserved
+                    if (status == EquipmentStatus.RESERVED && currentStatus != EquipmentStatus.AVAILABLE) {
+                        DBConnectionManager.rollback(conn);
+                        return 0;
+                    }
+
+                    // Skip database write if nothing actually changed
+                    if (currentStatus == status && currentStation == stationId) {
+                        DBConnectionManager.rollback(conn);
+                        return 1;
+                    }
+                }
+            }
+
+            // Apply the update and release the lock
+            int rowsAffected;
+            try (PreparedStatement updatePs = conn.prepareStatement(updateSql)) {
+                updatePs.setString(1, status.getDbValue());
+                updatePs.setInt(2, stationId);
+                updatePs.setInt(3, id);
+                rowsAffected = updatePs.executeUpdate();
+            }
+
+            DBConnectionManager.commit(conn);
+            return rowsAffected;
+
+        } catch (SQLException e) {
+            DBConnectionManager.rollbackQuietly(conn);
+            throw e;
+        } finally {
+            if (conn != null) {
+                conn.close();
+            }
         }
     }
 
     /**
-     * Full-system resource release upon task completion (scheduled for Assignment 3 when Task tables exist).
+     * Releases resources upon task completion (scheduled for Assignment 3).
      */
     @Override
     public void releaseOperationalResources(int taskId) throws SQLException {
@@ -171,6 +206,9 @@ public class JdbcResourceDAO implements IResourceDAO {
                 "Task-level resource release requires Task/Personnel tables (Assignment 3).");
     }
 
+    /**
+     * Converts a database row into an Equipment object.
+     */
     private Equipment mapRowToEquipment(ResultSet rs) throws SQLException {
         int id = rs.getInt("equipment_id");
         EquipmentType type = EquipmentType.fromDbValue(rs.getString("equipment_type"));
