@@ -7,50 +7,47 @@
 <VBox xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="client.boundary.ConnectionController"
       alignment="CENTER"
-      spacing="15"
-      prefWidth="500"
-      prefHeight="420">
+      spacing="14"
+      prefWidth="520"
+      prefHeight="380">
 
     <padding>
-        <Insets top="25" bottom="25" left="40" right="40"/>
+        <Insets top="28" bottom="28" left="45" right="45"/>
     </padding>
 
     <!-- Application title -->
     <Label text="CrisisSync"
            style="-fx-font-size: 28px; -fx-font-weight: bold;"/>
 
-    <Label text="Server Connection"
-           style="-fx-font-size: 18px;"/>
+    <Label text="Workstation Connection Setup"
+           style="-fx-font-size: 16px; -fx-text-fill: #475467;"/>
 
-    <!-- Server IP address input -->
-    <Label text="Server IP Address"/>
-
-    <TextField fx:id="ipField"
-               promptText="Enter server IP address"
-               maxWidth="300"/>
+    <!-- Server IP address input (dynamic LAN configuration, never hardcoded) -->
+    <VBox spacing="5" maxWidth="320">
+        <Label text="Server IP Address:" style="-fx-font-weight: bold;"/>
+        <TextField fx:id="ipField"
+                   promptText="Enter Server IP (e.g. 192.168.1.10)"/>
+    </VBox>
 
     <!-- Server port input -->
-    <Label text="Server Port"/>
-
-    <TextField fx:id="portField"
-               promptText="Enter server port"
-               text="5555"
-               maxWidth="300"/>
+    <VBox spacing="5" maxWidth="320">
+        <Label text="Server TCP Port:" style="-fx-font-weight: bold;"/>
+        <TextField fx:id="portField"
+                   promptText="Enter Server Port (e.g. 5555)"
+                   text="5555"/>
+    </VBox>
 
     <!-- Connection button -->
     <Button fx:id="connectButton"
-            text="Connect"
-            prefWidth="150"
+            text="Connect to Server"
+            defaultButton="true"
+            prefWidth="180"
             onAction="#handleConnect"/>
 
     <!-- Connection status -->
     <Label fx:id="statusLabel"
            text="Disconnected"
            wrapText="true"
-           textAlignment="CENTER"
-           alignment="CENTER"
-           maxWidth="400"
-           minHeight="65"
-           style="-fx-text-fill: red;"/>
+           style="-fx-text-fill: #c62828; -fx-font-weight: bold;"/>
 
 </VBox>

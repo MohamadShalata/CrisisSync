@@ -6,86 +6,113 @@
 
 <BorderPane xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="server.boundary.ServerMonitorController"
-            prefWidth="1000"
-            prefHeight="700">
+            prefWidth="1080"
+            prefHeight="740">
 
-    <!-- Server header -->
+    <!-- Server header and runtime configuration -->
     <top>
-        <HBox alignment="CENTER_LEFT" spacing="15"
-              style="-fx-background-color: #eeeeee;">
-
+        <VBox spacing="10" style="-fx-background-color: #f2f4f7; -fx-border-color: #d0d5dd; -fx-border-width: 0 0 1 0;">
             <padding>
-                <Insets top="15" right="20"
-                        bottom="15" left="20"/>
+                <Insets top="14" right="20" bottom="14" left="20"/>
             </padding>
 
-            <Label text="CrisisSync Server Monitor"
-                   style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
+            <HBox alignment="CENTER_LEFT" spacing="15">
+                <Label text="CrisisSync Server Monitor"
+                       style="-fx-font-size: 22px; -fx-font-weight: bold;"/>
 
-            <Region HBox.hgrow="ALWAYS"/>
+                <Region HBox.hgrow="ALWAYS"/>
 
-            <Label fx:id="portLabel"
-                   text="Port: 5555"/>
+                <Label fx:id="activeCountLabel"
+                       text="Active Clients: 0"
+                       style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
 
-            <Label fx:id="serverStatusLabel"
-                   text="Not Running"
-                   style="-fx-text-fill: red; -fx-font-weight: bold;"/>
+                <Separator orientation="VERTICAL"/>
 
-        </HBox>
+                <Label text="Status:"
+                       style="-fx-font-weight: bold;"/>
+
+                <Label fx:id="serverStatusLabel"
+                       text="Not Running"
+                       style="-fx-text-fill: #c62828; -fx-font-weight: bold;"/>
+            </HBox>
+
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="Port:"/>
+                <TextField fx:id="portField" prefWidth="75" promptText="5555"/>
+
+                <Label text="DB URL:"/>
+                <TextField fx:id="dbUrlField" prefWidth="360" HBox.hgrow="ALWAYS"/>
+
+                <Label text="DB User:"/>
+                <TextField fx:id="dbUserField" prefWidth="95"/>
+
+                <Label text="DB Password:"/>
+                <PasswordField fx:id="dbPasswordField" prefWidth="120"/>
+
+                <Button fx:id="testDbButton"
+                        text="Test DB"
+                        onAction="#handleTestDatabase"/>
+
+                <Button fx:id="toggleServerButton"
+                        text="Start Server"
+                        prefWidth="110"
+                        onAction="#handleToggleServer"/>
+            </HBox>
+        </VBox>
     </top>
 
     <!-- Main monitoring area -->
     <center>
-        <VBox spacing="15">
-
+        <VBox spacing="14">
             <padding>
-                <Insets top="20" right="20"
-                        bottom="20" left="20"/>
+                <Insets top="18" right="20" bottom="18" left="20"/>
             </padding>
 
             <!-- Connected clients monitoring -->
-            <Label text="Client Connections"
-                   style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+            <Label text="Connected Client Workstations"
+                   style="-fx-font-size: 17px; -fx-font-weight: bold;"/>
 
             <TableView fx:id="clientTable"
-                       prefHeight="250"
-                       VBox.vgrow="ALWAYS">
-
+                       prefHeight="230"
+                       VBox.vgrow="SOMETIMES">
                 <columns>
-
                     <TableColumn fx:id="clientIdColumn"
                                  text="Client ID"
-                                 prefWidth="180"/>
+                                 prefWidth="160"/>
 
                     <TableColumn fx:id="ipAddressColumn"
                                  text="IP Address"
-                                 prefWidth="230"/>
-
-                    <TableColumn fx:id="hostnameColumn"
-                                 text="Hostname"
-                                 prefWidth="280"/>
-
-                    <TableColumn fx:id="connectionStatusColumn"
-                                 text="Connection Status"
                                  prefWidth="240"/>
 
-                </columns>
+                    <TableColumn fx:id="hostnameColumn"
+                                 text="Host Name"
+                                 prefWidth="340"/>
 
+                    <TableColumn fx:id="connectionStatusColumn"
+                                 text="Live Status"
+                                 prefWidth="220"/>
+                </columns>
             </TableView>
 
             <Separator/>
 
             <!-- Live server audit log -->
-            <Label text="Concurrency &amp; Audit Log"
-                   style="-fx-font-size: 18px; -fx-font-weight: bold;"/>
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <Label text="Concurrency &amp; Audit Log (Live SELECT / UPDATE / Lock Winner / Conflict)"
+                       style="-fx-font-size: 17px; -fx-font-weight: bold;"/>
+
+                <Region HBox.hgrow="ALWAYS"/>
+
+                <Button text="Clear Log"
+                        onAction="#handleClearLog"/>
+            </HBox>
 
             <TextArea fx:id="auditLogArea"
                       editable="false"
                       wrapText="true"
-                      prefHeight="250"
+                      prefHeight="300"
                       VBox.vgrow="ALWAYS"
-                      style="-fx-font-family: monospace;"/>
-
+                      style="-fx-font-family: 'Monospaced'; -fx-font-size: 13px;"/>
         </VBox>
     </center>
 

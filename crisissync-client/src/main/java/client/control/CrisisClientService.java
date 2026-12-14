@@ -1,35 +1,43 @@
 package client.control;
 
-import java.util.function.Consumer;
-import il.ac.braude.ocsfplus.client.EnhancedClient;
-import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
-import java.io.IOException;
 import common.entity.EquipmentDTO;
 import common.protocol.CrisisAction;
 import common.protocol.UpdateEquipmentRequest;
+import il.ac.braude.ocsfplus.client.EnhancedClient;
+import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
+import il.ac.braude.ocsfplus.protocol.ResponseStatus;
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
-
-
+/**
+ * Client-side ECB controller managing OCSF communication and real-time Server Push callbacks.
+ */
 public class CrisisClientService {
 
+    private final String host;
+    private final int port;
     private final EnhancedClient client;
 
-    // Callback used to notify the controller about equipment updates.
     private volatile Consumer<EquipmentDTO> onEquipmentUpdated;
 
     public CrisisClientService(String host, int port) {
-        client = new EnhancedClient(host, port);
+        this.host = host;
+        this.port = port;
+        this.client = new EnhancedClient(host, port);
 
-        // Register a listener for equipment update notifications.
-        client.onPush(
-                CrisisAction.EQUIPMENT_UPDATED,
-                // :: passes a method reference without executing it.
-                // The method runs when an EQUIPMENT_UPDATED push arrives.
-                this::handleEquipmentUpdated
-        );
+        this.client.onPush(CrisisAction.EQUIPMENT_UPDATED, this::handleEquipmentUpdated);
+    }
+
+    public String getHost() {
+        return host;
+    }
+
+    public int getPort() {
+        return port;
     }
 
     public void connect() throws IOException {
@@ -48,52 +56,30 @@ public class CrisisClientService {
         client.setOnDisconnected(callback);
     }
 
-    public void setOnEquipmentUpdated(
-            Consumer<EquipmentDTO> callback) {
-
+    public void setOnEquipmentUpdated(Consumer<EquipmentDTO> callback) {
         this.onEquipmentUpdated = callback;
     }
 
     public CompletableFuture<List<EquipmentDTO>> getAllEquipment() {
-
-        // Send a request to retrieve all equipment from the server
-        return client.sendRequest(CrisisAction.GET_ALL_EQUIPMENT, null).thenApply(response -> {
-                    // Check whether the server processed the request successfully
-                    if (!response.isOk()) {
-                        throw new IllegalStateException(
-                                response.getErrorMessage()
-                        );
-                    }
-                    // Validate that the response contains a list
-                    if (!(response.getPayload() instanceof List<?> items)) {
-                        throw new IllegalStateException(
-                                "Invalid equipment response."
-                        );
-                    }
-
-                    List<EquipmentDTO> equipmentList = new ArrayList<>();
-
-                    // Convert the received items into a typed equipment list
-                    for (Object item : items) {
-                        if (item instanceof EquipmentDTO equipment) {
-                            equipmentList.add(equipment);
-                        } else {
-                            throw new IllegalStateException(
-                                    "Invalid equipment data."
-                            );
-                        }
-                    }
-
-                    return equipmentList;
-                });
+        return client.sendRequest(CrisisAction.GET_ALL_EQUIPMENT, null)
+                .thenApply(this::extractEquipmentList);
     }
-    public CompletableFuture<MessageEnvelope> updateEquipment(
+
+    public CompletableFuture<List<EquipmentDTO>> filterEquipment(String statusFilter) {
+        String filterPayload = (statusFilter == null || statusFilter.isBlank()) ? "All" : statusFilter.trim();
+        if ("All".equalsIgnoreCase(filterPayload)) {
+            return getAllEquipment();
+        }
+        return client.sendRequest(CrisisAction.FILTER_EQUIPMENT, filterPayload)
+                .thenApply(this::extractEquipmentList);
+    }
+
+    public CompletableFuture<EquipmentUpdateResult> updateEquipment(
             int equipmentId,
             String newStatus,
             int newStationId,
             int expectedVersion) {
 
-        // Create an equipment update request
         UpdateEquipmentRequest request = new UpdateEquipmentRequest(
                 equipmentId,
                 newStatus,
@@ -101,30 +87,61 @@ public class CrisisClientService {
                 expectedVersion
         );
 
-        // Send the update request asynchronously to the server
-        return client.sendRequest(CrisisAction.UPDATE_EQUIPMENT,request);
+        return client.sendRequest(CrisisAction.UPDATE_EQUIPMENT, request)
+                .thenApply(response -> {
+                    EquipmentDTO dto = (response.getPayload() instanceof EquipmentDTO eq) ? eq : null;
+                    if (response.isOk()) {
+                        return new EquipmentUpdateResult(
+                                true,
+                                false,
+                                "Equipment #" + equipmentId + " updated successfully.",
+                                dto
+                        );
+                    }
+                    if (response.getStatus() == ResponseStatus.CONFLICT) {
+                        String reason = response.getErrorMessage() != null
+                                ? response.getErrorMessage()
+                                : "Equipment was modified or reserved by another workstation.";
+                        return new EquipmentUpdateResult(false, true, reason, dto);
+                    }
+                    String err = response.getErrorMessage() != null
+                            ? response.getErrorMessage()
+                            : "Unexpected server error (" + response.getStatus() + ").";
+                    return new EquipmentUpdateResult(false, false, err, dto);
+                });
+    }
 
+    private List<EquipmentDTO> extractEquipmentList(MessageEnvelope response) {
+        if (!response.isOk()) {
+            throw new IllegalStateException(
+                    response.getErrorMessage() != null ? response.getErrorMessage() : "Server request failed."
+            );
+        }
+        if (!(response.getPayload() instanceof List<?> items)) {
+            throw new IllegalStateException("Invalid equipment list payload from server.");
+        }
+
+        List<EquipmentDTO> equipmentList = new ArrayList<>(items.size());
+        for (Object item : items) {
+            if (item instanceof EquipmentDTO equipment) {
+                equipmentList.add(equipment);
+            } else {
+                throw new IllegalStateException("Unexpected item type in equipment payload.");
+            }
+        }
+        return equipmentList;
     }
 
     private void handleEquipmentUpdated(MessageEnvelope notification) {
-
-        // Validate the received notification payload.
         if (!(notification.getPayload() instanceof EquipmentDTO equipment)) {
-            System.err.println("[PUSH] Invalid equipment update payload.");
+            System.err.println("[PUSH] Ignored invalid equipment update payload.");
             return;
         }
 
-        // Log the received equipment update.
-        System.out.println(
-                "[PUSH] Received update for equipment " +
-                        equipment.equipmentId() +
-                        ", version: " + equipment.version()
-        );
+        System.out.println("[PUSH] Received live update for Equipment #"
+                + equipment.equipmentId() + " (Version " + equipment.version() + ")");
 
-        // Retrieve the currently registered callback.
         Consumer<EquipmentDTO> callback = onEquipmentUpdated;
-
-        // Notify the controller if a callback is registered.
         if (callback != null) {
             callback.accept(equipment);
         }

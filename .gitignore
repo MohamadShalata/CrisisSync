@@ -37,3 +37,8 @@ lib/
 
 *.vpp.bak
 *.vpp.lck
+
+### Local Scratch & Submission Bundles ###
+local_docs/
+crisissync_all.txt
+G2_Assignment2.zip

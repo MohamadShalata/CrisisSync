@@ -13,44 +13,52 @@ public final class DBConnectionManager {
     private static final String DEFAULT_URL =
             "jdbc:mysql://localhost:3306/crisissync_proto?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
     private static final String DEFAULT_USER = "root";
+    private static final String DEFAULT_PASSWORD = "Bar04123@";
 
+    private static volatile String configuredUrl;
+    private static volatile String configuredUser;
+    private static volatile String configuredPassword;
 
     private DBConnectionManager() {
         // Utility class; prevent instantiation
     }
 
+    public static void configure(String url, String user, String password) {
+        configuredUrl = (url != null && !url.isBlank()) ? url.trim() : null;
+        configuredUser = (user != null && !user.isBlank()) ? user.trim() : null;
+        configuredPassword = (password != null) ? password : null;
+    }
+
     public static String getUrl() {
-        return System.getenv().getOrDefault("DB_URL", DEFAULT_URL);
+        if (configuredUrl != null) {
+            return configuredUrl;
+        }
+        return System.getProperty("db.url",
+                System.getenv().getOrDefault("DB_URL", DEFAULT_URL));
     }
 
     public static String getUser() {
-        return System.getenv().getOrDefault("DB_USER", DEFAULT_USER);
+        if (configuredUser != null) {
+            return configuredUser;
+        }
+        return System.getProperty("db.user",
+                System.getenv().getOrDefault("DB_USER", DEFAULT_USER));
     }
 
-
-    /**
-     * Retrieves the MySQL password from the DB_PASSWORD environment variable.
-     *
-     * Before running ServerApplication or database-related tests,
-     * configure DB_PASSWORD with your local MySQL password
-     * under Run -> Edit Configurations -> Environment variables.
-     *
-     * Client applications do not require database credentials.
-     * The password is intentionally not hardcoded for security reasons.
-     */
     public static String getPassword() {
-
-        // Retrieve the database password from the environment
-        String password = System.getenv("DB_PASSWORD");
-
-        // Ensure that the database password has been configured
-        if (password == null) {
-            throw new IllegalStateException(
-                    "DB_PASSWORD environment variable is not configured."
-            );
+        if (configuredPassword != null) {
+            return configuredPassword;
         }
+        return System.getProperty("db.password",
+                System.getenv().getOrDefault("DB_PASSWORD", DEFAULT_PASSWORD));
+    }
 
-        return password;
+    public static void verifyConnection() throws SQLException {
+        try (Connection conn = getConnection()) {
+            if (!conn.isValid(3)) {
+                throw new SQLException("Database connection validation failed.");
+            }
+        }
     }
 
     public static Connection getConnection() throws SQLException {

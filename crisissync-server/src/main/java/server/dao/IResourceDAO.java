@@ -13,6 +13,15 @@ public interface IResourceDAO {
 
     Optional<Equipment> findEquipmentById(int id) throws SQLException;
 
+    default List<Equipment> findEquipmentByStatus(EquipmentStatus status) throws SQLException {
+        if (status == null) {
+            return findAllEquipment();
+        }
+        return findAllEquipment().stream()
+                .filter(eq -> eq.getStatus() == status)
+                .toList();
+    }
+
     List<Resource> findAvailableResources() throws SQLException;
 
     boolean lockAndReservePackage(List<Integer> resourceIds, int taskId) throws SQLException;

@@ -1,6 +1,7 @@
 package client;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -10,23 +11,16 @@ public class ClientApplication extends Application {
 
     @Override
     public void start(Stage primaryStage) throws Exception {
-
-        // Load the connection screen from the FXML file
         FXMLLoader loader = new FXMLLoader(
                 getClass().getResource("/client/boundary/connection.fxml")
         );
 
-        // Load the root layout
         Parent root = loader.load();
-
-        // Create the scene
         Scene scene = new Scene(root);
 
-        // Configure the application window
-        primaryStage.setTitle("CrisisSync Client");
+        primaryStage.setTitle("CrisisSync Client Workstation (Group G2)");
         primaryStage.setScene(scene);
-
-        // Display the application window
+        primaryStage.setOnCloseRequest(event -> Platform.exit());
         primaryStage.show();
     }
 

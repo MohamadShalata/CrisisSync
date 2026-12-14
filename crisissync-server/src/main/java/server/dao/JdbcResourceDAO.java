@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Data Access Object (DAO) for the equipment table in MySQL.
- * All 5 method signatures match JdbcResourceDAO in class_diagram_ecb.puml exactly.
+ * Data Access Object (DAO) for the Equipment table in MySQL.
+ * All core method signatures match JdbcResourceDAO in class_diagram_ecb.puml.
  */
 public class JdbcResourceDAO implements IResourceDAO {
 
@@ -28,7 +28,7 @@ public class JdbcResourceDAO implements IResourceDAO {
     public List<Equipment> findAllEquipment() throws SQLException {
         String sql = "SELECT equipment_id, equipment_type, status, current_station_id, " +
                 "engine_hours, last_status_update, version " +
-                "FROM equipment ORDER BY equipment_id";
+                "FROM Equipment ORDER BY equipment_id";
 
         List<Equipment> equipmentList = new ArrayList<>();
 
@@ -52,25 +52,50 @@ public class JdbcResourceDAO implements IResourceDAO {
 
         String sql = "SELECT equipment_id, equipment_type, status, " +
                 "current_station_id, engine_hours, last_status_update, " +
-                "version FROM equipment WHERE equipment_id = ?";
+                "version FROM Equipment WHERE equipment_id = ?";
 
         try (Connection conn = DBConnectionManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            // Set the equipment ID in the SQL query
             ps.setInt(1, id);
 
             try (ResultSet rs = ps.executeQuery()) {
-
-                // Convert the retrieved database record into an Equipment object
                 if (rs.next()) {
                     return Optional.of(mapRowToEquipment(rs));
                 }
             }
         }
 
-        // No equipment was found with the requested ID
         return Optional.empty();
+    }
+
+    /**
+     * Retrieves equipment records matching a specific status.
+     */
+    @Override
+    public List<Equipment> findEquipmentByStatus(EquipmentStatus status) throws SQLException {
+        if (status == null) {
+            return findAllEquipment();
+        }
+
+        String sql = "SELECT equipment_id, equipment_type, status, current_station_id, " +
+                "engine_hours, last_status_update, version " +
+                "FROM Equipment WHERE status = ? ORDER BY equipment_id";
+
+        List<Equipment> filteredList = new ArrayList<>();
+
+        try (Connection conn = DBConnectionManager.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, status.getDbValue());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    filteredList.add(mapRowToEquipment(rs));
+                }
+            }
+        }
+        return filteredList;
     }
 
     /**
@@ -80,7 +105,7 @@ public class JdbcResourceDAO implements IResourceDAO {
     public List<Resource> findAvailableResources() throws SQLException {
         String sql = "SELECT equipment_id, equipment_type, status, current_station_id, " +
                 "engine_hours, last_status_update, version " +
-                "FROM equipment WHERE status = 'Available' ORDER BY equipment_id";
+                "FROM Equipment WHERE status = 'Available' ORDER BY equipment_id";
 
         List<Resource> availableList = new ArrayList<>();
 
@@ -106,19 +131,21 @@ public class JdbcResourceDAO implements IResourceDAO {
 
     /**
      * Atomically updates equipment status and station using Optimistic Locking.
+     * - Transitioning TO 'Reserved' strictly enforces status = 'Available' AND version = ?.
+     * - Transitioning TO 'Available' or 'OutOfService' enforces version = ? to prevent lost updates.
      *
-     * @return 1 if the row was updated (winner), 0 if a race condition conflict occurred.
+     * @return 1 if the row was updated (winner), 0 if a race condition or state conflict occurred.
      */
     @Override
     public int updateEquipmentWithLock(int id, EquipmentStatus status,
                                        int stationId, int version) throws SQLException {
         String sql;
         if (status == EquipmentStatus.RESERVED) {
-            sql = "UPDATE equipment " +
+            sql = "UPDATE Equipment " +
                     "SET status = ?, current_station_id = ?, last_status_update = NOW(), version = version + 1 " +
                     "WHERE equipment_id = ? AND status = 'Available' AND version = ?";
         } else {
-            sql = "UPDATE equipment " +
+            sql = "UPDATE Equipment " +
                     "SET status = ?, current_station_id = ?, last_status_update = NOW(), version = version + 1 " +
                     "WHERE equipment_id = ? AND version = ?";
         }

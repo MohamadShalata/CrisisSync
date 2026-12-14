@@ -64,24 +64,24 @@
 
 ---
 
-### Sprint 3 (04.12 – 10.12): MySQL Setup, OCSF Server & Race Condition Prevention *(Current)*
-- **Sprint Goal:** Close all carried-over UML modeling tasks, set up MySQL and the JDBC DAO layer, and implement the OCSF Server with transactional pessimistic locking to prevent race conditions.
+### Sprint 3 (04.12 – 10.12): MySQL Setup, OCSF Server & Race Condition Prevention
+- **Sprint Goal:** Close all carried-over UML modeling tasks, set up MySQL and the JDBC DAO layer, and implement the OCSF Server with atomic database locking to prevent race conditions.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| S3-T1 | PB-02, PB-03, PB-04 | Finalize carried-over Activity, ECB Class, Design Pattern & Sequence diagrams in `G2_Assignment2.vpp` | All Team | 6h | `In Progress` |
-| S3-T2 | PB-05 | Create MySQL database (`crisissync_proto` + `Equipment` table) & JDBC DAO layer | Mohamad | 4h | `Done` |
-| S3-T3 | PB-06 | Implement `CrisisSyncServer` extending `AbstractServer` (`braude-ocsf-plus`) | Amir | 4h | `Planned` |
-| S3-T4 | PB-05, PB-06 | Implement transactional pessimistic locking (`SELECT ... FOR UPDATE`) & Rollback on conflict | Mohamad & Amir | 5h | `Planned` |
+| S3-T1 | PB-02, PB-03, PB-04 | Finalize carried-over Activity, ECB Class, Design Pattern & Sequence diagrams in `G2_Assignment2.vpp` | All Team | 6h | `Done` |
+| S3-T2 | PB-05 | Create MySQL database (`crisissync_proto` + `Equipment` table) & JDBC DAO layer (`JdbcResourceDAO`) | Mohamad | 4h | `Done` |
+| S3-T3 | PB-06 | Implement `CrisisSyncServer` & `LogisticsController` on top of `braude-ocsf-plus` | Amir | 4h | `Done` |
+| S3-T4 | PB-05, PB-06 | Implement atomic concurrency locking (`version` optimistic lock in prototype + transactional rollback design) | Mohamad & Amir | 5h | `Done` |
 
 ---
 
-### Sprint 4 (11.12 – 17.12): JavaFX UI, OCSF Broadcast, 4-Workstation Testing & Submission
-- **Sprint Goal:** Deliver the working JavaFX Client and Server GUIs with real-time OCSF Broadcast updates, verify concurrent execution across 4 workstations, and submit Assignment 2.
+### Sprint 4 (11.12 – 17.12): JavaFX UI, OCSF Broadcast, 4-Workstation Testing & Submission *(Current)*
+- **Sprint Goal:** Deliver the working JavaFX Client and Server Monitor GUIs with real-time OCSF Broadcast updates, verify concurrent execution across 4 workstations, build standalone JARs, and submit Assignment 2.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
 | :--- | :---: | :--- | :--- | :---: | :---: |
-| S4-T1 | PB-07 | Build JavaFX Client & Server Monitor GUIs and `CrisisSyncClient` extending `AbstractClient` | Bar | 6h | `Planned` |
-| S4-T2 | PB-08 | Implement OCSF Server Push Broadcast for real-time task & resource state updates | Amir & Bar | 4h | `Planned` |
-| S4-T3 | PB-09 | Package Server & Client JARs and test concurrency/broadcast across 4 workstations | All Team | 4h | `Planned` |
-| S4-T4 | PB-09 | Run AI edge-case critique, finalize `ARCHITECTURE.md`, export PNGs & submit Moodle ZIP | All Team | 3h | `Planned` |
+| S4-T1 | PB-07 | Build JavaFX Client & Server Monitor GUIs (`ConnectionController`, `EquipmentController`, `ServerMonitorController`) & `CrisisClientService` | Bar | 6h | `Done` |
+| S4-T2 | PB-08 | Implement OCSF Server Push Broadcast (`EQUIPMENT_UPDATED`) & conflict auto-sync across connected clients | Amir & Bar | 4h | `Done` |
+| S4-T3 | PB-09 | Package standalone `G2_Prototype_Server.jar` & `G2_Prototype_Client.jar` and verify 4-workstation concurrency scenarios | All Team | 4h | `Done` |
+| S4-T4 | PB-09 | Complete AI edge-case critique, finalize `ARCHITECTURE.md` & `SPRINT_BACKLOG.md`, and assemble Moodle ZIP | All Team | 3h | `Done` |

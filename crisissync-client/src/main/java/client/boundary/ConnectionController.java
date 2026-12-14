@@ -1,14 +1,17 @@
 package client.boundary;
 
+import client.control.CrisisClientService;
+import javafx.application.Platform;
+import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.stage.Stage;
-import client.control.CrisisClientService;
-import java.io.IOException;
-import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.stage.Stage;
+
+import java.io.IOException;
 
 public class ConnectionController {
 
@@ -21,120 +24,70 @@ public class ConnectionController {
     private TextField portField;
 
     @FXML
+    private Button connectButton;
+
+    @FXML
     private Label statusLabel;
 
     @FXML
     private void handleConnect() {
-
-        // Retrieve the values entered by the user
         String ip = ipField.getText().trim();
         String portText = portField.getText().trim();
 
-        // Validate the IP address
         if (ip.isEmpty()) {
-            showError("Please enter a server IP address.");
+            showError("Please enter a Server IP address.");
             return;
         }
 
-        // Convert the port text into an integer
         int port;
-
         try {
             port = Integer.parseInt(portText);
+            if (port < 1 || port > 65535) {
+                showError("Port must be between 1 and 65535.");
+                return;
+            }
         } catch (NumberFormatException e) {
-            showError("Please enter a valid port number.");
+            showError("Please enter a valid numeric port.");
             return;
         }
 
-        // Validate the port number
-        if (port < 1 || port > 65535) {
-            showError("Port must be between 1 and 65535.");
-            return;
-        }
+        connectButton.setDisable(true);
+        statusLabel.setText("Connecting to " + ip + ":" + port + "...");
+        statusLabel.setStyle("-fx-text-fill: #1565c0; -fx-font-weight: bold;");
 
-        // Create the client communication service
-        clientService = new CrisisClientService(ip, port);
-
-        // Establish the connection to the server
         try {
+            clientService = new CrisisClientService(ip, port);
             clientService.connect();
 
-        } catch (IOException e) {
-            clientService.disconnect();
-            clientService = null;
+            statusLabel.setText("Connected successfully.");
+            statusLabel.setStyle("-fx-text-fill: #1b7f2a; -fx-font-weight: bold;");
 
-            showError(
-                    "Unable to connect to the server.\n" +
-                    "Please check that the server is running " +
-                    "and that the IP address and port are correct."
-            );
-
-            System.err.println("Connection failed: " + e.getMessage());
-            return;
-        }
-
-        // Display successful connection feedback
-        statusLabel.setText("Connected successfully.");
-        statusLabel.setStyle("-fx-text-fill: green;");
-
-        // Open the equipment dashboard
-        try {
             openEquipmentDashboard();
-
         } catch (IOException e) {
-
-            // Remove callbacks before closing the connection
-            clientService.setOnDisconnected(null);
-            clientService.setOnEquipmentUpdated(null);
-
-            // Close the unused connection
-            clientService.disconnect();
-            clientService = null;
-
-            showError(
-                    "Unable to open the equipment dashboard.\n" +
-                            "Please try again."
-            );
-
-            System.err.println("Dashboard loading failed: " + e.getMessage());
+            connectButton.setDisable(false);
+            showError("Connection failed: " + e.getMessage());
         }
     }
 
-    // Display an error message to the user
     private void showError(String message) {
         statusLabel.setText(message);
-        statusLabel.setStyle("-fx-text-fill: red;");
+        statusLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
     }
 
     private void openEquipmentDashboard() throws IOException {
-
-
-        // Load the equipment dashboard
         FXMLLoader loader = new FXMLLoader(
                 getClass().getResource("/client/boundary/equipment.fxml")
         );
 
         Parent root = loader.load();
-
-        // Retrieve the equipment controller
         EquipmentController controller = loader.getController();
-
-        // Pass the existing server connection
         controller.setClientService(clientService);
 
-        // Retrieve the current application window
         Stage stage = (Stage) ipField.getScene().getWindow();
-
-        // Disconnect cleanly when the user closes the application window
         stage.setOnCloseRequest(event -> {
-            if (clientService != null) {
-                clientService.setOnDisconnected(null);
-                clientService.setOnEquipmentUpdated(null);
-                clientService.disconnect();
-            }
+            controller.shutdown();
+            Platform.exit();
         });
-
-        // Replace the connection screen with the dashboard
         stage.setScene(new Scene(root));
         stage.centerOnScreen();
     }
