@@ -31,6 +31,8 @@ public class ConnectionController {
 
     @FXML
     private void handleConnect() {
+
+        // Retrieve the connection details entered by the user
         String ip = ipField.getText().trim();
         String portText = portField.getText().trim();
 
@@ -51,21 +53,56 @@ public class ConnectionController {
             return;
         }
 
+        // Disable the button during the connection attempt.
         connectButton.setDisable(true);
         statusLabel.setText("Connecting to " + ip + ":" + port + "...");
         statusLabel.setStyle("-fx-text-fill: #1565c0; -fx-font-weight: bold;");
 
+        // Create the client communication service.
+        clientService = new CrisisClientService(ip, port);
+
         try {
-            clientService = new CrisisClientService(ip, port);
             clientService.connect();
 
-            statusLabel.setText("Connected successfully.");
-            statusLabel.setStyle("-fx-text-fill: #1b7f2a; -fx-font-weight: bold;");
-
-            openEquipmentDashboard();
         } catch (IOException e) {
+
+            // Clean up the failed connection attempt.
+            clientService.disconnect();
+            clientService = null;
+
             connectButton.setDisable(false);
-            showError("Connection failed: " + e.getMessage());
+
+            showError("Unable to connect to the server.\n" +
+                    "Please check that the server is running " +
+                    "and that the IP address and port are correct."
+            );
+            return;
+        }
+
+        // Display successful connection feedback.
+        statusLabel.setText("Connected successfully.");
+        statusLabel.setStyle("-fx-text-fill: #1b7f2a; -fx-font-weight: bold;");
+
+        // Open the equipment dashboard.
+        try {
+            openEquipmentDashboard();
+
+        } catch (IOException e) {
+
+            // Remove callbacks before closing the connection.
+            clientService.setOnDisconnected(null);
+            clientService.setOnEquipmentUpdated(null);
+
+            // Close the unused connection.
+            clientService.disconnect();
+            clientService = null;
+
+            connectButton.setDisable(false);
+
+            showError(
+                    "Unable to open the equipment dashboard.\n" +
+                            "Please try again."
+            );
         }
     }
 

@@ -35,7 +35,7 @@ CrisisSync follows a strict 3-Tier / Layered Client-Server architecture over LAN
 
 - **Activity Diagram 2 — SLA Report Generation and Viewing:**
 
-![Activity Diagram 2 — On-Demand SLA Report Generation](diagrams/activity_SLA_report.jpg)
+![Activity Diagram 2 — On-Demand SLA Report Generation](diagrams/activity_SLA_report.png)
 
 - **ECB Class Diagram (with Design Pattern):**
 

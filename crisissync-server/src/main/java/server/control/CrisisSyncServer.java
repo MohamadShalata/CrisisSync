@@ -243,6 +243,12 @@ public class CrisisSyncServer extends EnhancedServer {
         String clientLabel = describeClient(client);
         Object payload = request.getPayload();
 
+        // Reject invalid filter payload types.
+        if (payload != null && !(payload instanceof String)) {
+            return MessageEnvelope.badRequest(
+                    request, "Invalid status filter payload");
+        }
+
         EquipmentStatus filterStatus = null;
         if (payload instanceof String statusStr && !statusStr.isBlank() && !"All".equalsIgnoreCase(statusStr.trim())) {
             try {
@@ -308,7 +314,27 @@ public class CrisisSyncServer extends EnhancedServer {
                 0
         );
 
-        Optional<Equipment> latestOpt = logisticsController.findEquipmentById(equipmentId);
+        Optional<Equipment> latestOpt;
+
+        try {
+            latestOpt = logisticsController.findEquipmentById(equipmentId);
+
+        } catch (SQLException ex) {
+            logConcurrencyEvent(
+                    "[RELOAD ERROR] Equipment #" + equipmentId
+                            + " could not be reloaded: " + ex.getMessage()
+            );
+            // The database update succeeded, even though the reload failed.
+            if (updated) {
+                return MessageEnvelope.ok(request, null);
+            }
+            // The update was rejected, even though the current state
+            // could not be retrieved.
+            return MessageEnvelope.conflict(
+                    request,
+                    "Equipment is no longer available or has been modified."
+            );
+        }
 
         if (!updated) {
             String conflictReason;
