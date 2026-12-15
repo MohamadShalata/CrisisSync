@@ -1,3 +1,21 @@
+note right of AllocationStrategy
+  <<Design Pattern: Strategy (Non-Singleton)>>
+  Where implemented (package server.control):
+  - Context: ResourceAllocationController (aggregates AllocationStrategy via setAllocationStrategy)
+  - Abstract Strategy: AllocationStrategy (selectCandidatePackage)
+  - Concrete Strategies: ProximityAllocationStrategy, BalancedWorkloadAllocationStrategy
+
+  Requirement served (REQ-02, REQ-03 & Extensibility):
+  Supports automatic resource package allocation by interchangeable criteria
+  (Geographic Proximity / Balanced Workload), clean fallback retries via excludedIds
+  on booking conflict, and adding future allocation criteria without modifying controller code.
+end note
+
+note right of BillingGatewayAdapter
+  <<Secondary Pattern: Adapter>>
+  Implemented in server.control (BillingController -> BillingGatewayAdapter).
+  Isolates the external National Billing & Settlement System for mock approval/rejection testing.
+end note
 @startuml
 title CrisisSync - Full ECB Class Diagram (Assignment 2)
 top to bottom direction
