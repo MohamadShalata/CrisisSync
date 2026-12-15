@@ -35,6 +35,7 @@ public class CrisisSyncServer extends EnhancedServer {
     private volatile Consumer<String> onAuditLog;
     private volatile Consumer<ClientConnectionInfo> onClientStateChanged;
     private volatile Consumer<String> onServerStatusChanged;
+    private volatile Consumer<Boolean> onPersistenceStatusChanged;
 
     public CrisisSyncServer(int port) {
         this(port, new LogisticsController());
@@ -61,6 +62,10 @@ public class CrisisSyncServer extends EnhancedServer {
         this.onServerStatusChanged = onServerStatusChanged;
     }
 
+    public void setOnPersistenceStatusChanged(Consumer<Boolean> onPersistenceStatusChanged) {
+        this.onPersistenceStatusChanged = onPersistenceStatusChanged;
+    }
+
     public void logConcurrencyEvent(String entry) {
         String formatted = "[" + LocalTime.now().format(TIME_FMT) + "] " + entry;
         System.out.println(formatted);
@@ -76,9 +81,12 @@ public class CrisisSyncServer extends EnhancedServer {
         notifyServerStatus("RUNNING (Port " + getPort() + ")");
         try {
             logisticsController.verifyPersistence();
+            notifyPersistenceStatus(true);
             logConcurrencyEvent("[SERVER] Persistence layer verified and ready.");
         } catch (SQLException ex) {
-            logConcurrencyEvent("[SERVER WARNING] Persistence layer not reachable on startup: " + ex.getMessage());
+            notifyPersistenceStatus(false);
+            logConcurrencyEvent("[SERVER WARNING] Persistence layer unreachable (" + ex.getMessage()
+                    + "). Verify external db.properties or backend storage service.");
         }
     }
 
@@ -148,6 +156,13 @@ public class CrisisSyncServer extends EnhancedServer {
         Consumer<String> listener = this.onServerStatusChanged;
         if (listener != null) {
             listener.accept(status);
+        }
+    }
+
+    private void notifyPersistenceStatus(boolean ready) {
+        Consumer<Boolean> listener = this.onPersistenceStatusChanged;
+        if (listener != null) {
+            listener.accept(ready);
         }
     }
 
