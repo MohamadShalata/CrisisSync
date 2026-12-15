@@ -25,6 +25,10 @@ public class LogisticsController {
         this.resourceDAO = resourceDAO;
     }
 
+    public void verifyPersistence() throws SQLException {
+        resourceDAO.verifyConnection();
+    }
+
     public List<Equipment> getAllEquipment() throws SQLException {
         return resourceDAO.findAllEquipment();
     }

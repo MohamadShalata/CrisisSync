@@ -1,8 +1,14 @@
 package server.dao;
 
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Properties;
 
 /**
  * Centralized MySQL configuration and connection manager (Server module only).
@@ -14,43 +20,71 @@ public final class DBConnectionManager {
             "jdbc:mysql://localhost:3306/crisissync_proto?serverTimezone=Asia/Jerusalem&useSSL=false&allowPublicKeyRetrieval=true";
     private static final String DEFAULT_USER = "root";
     private static final String DEFAULT_PASSWORD = "326564846";
-
-    private static volatile String configuredUrl;
-    private static volatile String configuredUser;
-    private static volatile String configuredPassword;
+    private static final Path EXTERNAL_PROPERTIES_PATH = Path.of("db.properties");
 
     private DBConnectionManager() {
         // Utility class; prevent instantiation
     }
 
-    public static void configure(String url, String user, String password) {
-        configuredUrl = (url != null && !url.isBlank()) ? url.trim() : null;
-        configuredUser = (user != null && !user.isBlank()) ? user.trim() : null;
-        configuredPassword = (password != null) ? password : null;
-    }
-
     public static String getUrl() {
-        if (configuredUrl != null) {
-            return configuredUrl;
+        String sysProp = System.getProperty("db.url");
+        if (sysProp != null && !sysProp.isBlank()) {
+            return sysProp.trim();
         }
-        return System.getProperty("db.url",
-                System.getenv().getOrDefault("DB_URL", DEFAULT_URL));
+        String envVal = System.getenv("DB_URL");
+        if (envVal != null && !envVal.isBlank()) {
+            return envVal.trim();
+        }
+        String fileVal = loadExternalProperty("db.url");
+        if (fileVal != null && !fileVal.isBlank()) {
+            return fileVal.trim();
+        }
+        return DEFAULT_URL;
     }
 
     public static String getUser() {
-        if (configuredUser != null) {
-            return configuredUser;
+        String sysProp = System.getProperty("db.user");
+        if (sysProp != null && !sysProp.isBlank()) {
+            return sysProp.trim();
         }
-        return System.getProperty("db.user",
-                System.getenv().getOrDefault("DB_USER", DEFAULT_USER));
+        String envVal = System.getenv("DB_USER");
+        if (envVal != null && !envVal.isBlank()) {
+            return envVal.trim();
+        }
+        String fileVal = loadExternalProperty("db.user");
+        if (fileVal != null && !fileVal.isBlank()) {
+            return fileVal.trim();
+        }
+        return DEFAULT_USER;
     }
 
     public static String getPassword() {
-        if (configuredPassword != null) {
-            return configuredPassword;
+        String sysProp = System.getProperty("db.password");
+        if (sysProp != null) {
+            return sysProp;
         }
-        return System.getProperty("db.password",
-                System.getenv().getOrDefault("DB_PASSWORD", DEFAULT_PASSWORD));
+        String envVal = System.getenv("DB_PASSWORD");
+        if (envVal != null) {
+            return envVal;
+        }
+        String fileVal = loadExternalProperty("db.password");
+        if (fileVal != null) {
+            return fileVal;
+        }
+        return DEFAULT_PASSWORD;
+    }
+
+    private static String loadExternalProperty(String key) {
+        if (!Files.isRegularFile(EXTERNAL_PROPERTIES_PATH)) {
+            return null;
+        }
+        Properties props = new Properties();
+        try (Reader reader = Files.newBufferedReader(EXTERNAL_PROPERTIES_PATH, StandardCharsets.UTF_8)) {
+            props.load(reader);
+            return props.getProperty(key);
+        } catch (IOException ignored) {
+            return null;
+        }
     }
 
     public static void verifyConnection() throws SQLException {

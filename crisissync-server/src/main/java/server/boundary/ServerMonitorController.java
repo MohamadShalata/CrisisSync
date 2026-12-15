@@ -7,7 +7,6 @@ import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -31,19 +30,7 @@ public class ServerMonitorController {
     private TextField portField;
 
     @FXML
-    private TextField dbUrlField;
-
-    @FXML
-    private TextField dbUserField;
-
-    @FXML
-    private PasswordField dbPasswordField;
-
-    @FXML
     private Button toggleServerButton;
-
-    @FXML
-    private Button testDbButton;
 
     @FXML
     private Label serverStatusLabel;
@@ -72,13 +59,10 @@ public class ServerMonitorController {
     @FXML
     private void initialize() {
         portField.setText("5555");
-        dbUrlField.setText(CrisisSyncServer.getDatabaseUrl());
-        dbUserField.setText(CrisisSyncServer.getDatabaseUser());
-        dbPasswordField.setText(CrisisSyncServer.getDatabasePassword());
 
         configureClientTable();
 
-        // Automatically start the server on launch using default configuration
+        // Automatically start the server on launch using default port
         startServer();
     }
 
@@ -124,27 +108,8 @@ public class ServerMonitorController {
     }
 
     @FXML
-    private void handleTestDatabase() {
-        applyDatabaseSettings();
-        String error = CrisisSyncServer.verifyDatabaseConnection();
-        if (error == null) {
-            appendConcurrencyLog("[DB CHECK] MySQL connection verified successfully (" + CrisisSyncServer.getDatabaseUrl() + ").");
-        } else {
-            appendConcurrencyLog("[DB ERROR] MySQL connection failed: " + error);
-        }
-    }
-
-    @FXML
     private void handleClearLog() {
         auditLogArea.clear();
-    }
-
-    private void applyDatabaseSettings() {
-        CrisisSyncServer.configureDatabase(
-                dbUrlField.getText(),
-                dbUserField.getText(),
-                dbPasswordField.getText()
-        );
     }
 
     private void startServer() {
@@ -158,15 +123,6 @@ public class ServerMonitorController {
             updateServerStatusUI("INVALID PORT", false);
             appendConcurrencyLog("[CONFIG ERROR] Port must be an integer between 1 and 65535.");
             return;
-        }
-
-        applyDatabaseSettings();
-        String dbError = CrisisSyncServer.verifyDatabaseConnection();
-        if (dbError != null) {
-            appendConcurrencyLog("[DB WARNING] Could not verify MySQL connection on startup: " + dbError
-                    + " (You can adjust DB settings above and click 'Test DB').");
-        } else {
-            appendConcurrencyLog("[DB READY] Connected to MySQL database successfully.");
         }
 
         server = new CrisisSyncServer(port);

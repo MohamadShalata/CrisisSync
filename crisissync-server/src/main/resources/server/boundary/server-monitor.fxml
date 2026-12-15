@@ -37,25 +37,13 @@
             </HBox>
 
             <HBox alignment="CENTER_LEFT" spacing="10">
-                <Label text="Port:"/>
-                <TextField fx:id="portField" prefWidth="75" promptText="5555"/>
-
-                <Label text="DB URL:"/>
-                <TextField fx:id="dbUrlField" prefWidth="360" HBox.hgrow="ALWAYS"/>
-
-                <Label text="DB User:"/>
-                <TextField fx:id="dbUserField" prefWidth="95"/>
-
-                <Label text="DB Password:"/>
-                <PasswordField fx:id="dbPasswordField" prefWidth="120"/>
-
-                <Button fx:id="testDbButton"
-                        text="Test DB"
-                        onAction="#handleTestDatabase"/>
+                <Label text="TCP Port:"
+                       style="-fx-font-weight: bold;"/>
+                <TextField fx:id="portField" prefWidth="90" promptText="5555"/>
 
                 <Button fx:id="toggleServerButton"
                         text="Start Server"
-                        prefWidth="110"
+                        prefWidth="120"
                         onAction="#handleToggleServer"/>
             </HBox>
         </VBox>

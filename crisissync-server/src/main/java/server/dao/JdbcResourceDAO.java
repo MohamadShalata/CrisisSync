@@ -21,6 +21,14 @@ import java.util.Optional;
 public class JdbcResourceDAO implements IResourceDAO {
 
     /**
+     * Verifies that the underlying MySQL connection is reachable and valid.
+     */
+    @Override
+    public void verifyConnection() throws SQLException {
+        DBConnectionManager.verifyConnection();
+    }
+
+    /**
      * Gets all equipment ordered by ID.
      */
     @Override

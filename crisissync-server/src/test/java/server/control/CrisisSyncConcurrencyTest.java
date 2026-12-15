@@ -15,13 +15,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import server.dao.IResourceDAO;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.net.ServerSocket;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -31,6 +36,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,15 +53,22 @@ class CrisisSyncConcurrencyTest {
     private final List<EnhancedClient> clients = new ArrayList<>();
     private final List<String> auditEvents = new CopyOnWriteArrayList<>();
     private final List<ClientConnectionInfo> clientStates = new CopyOnWriteArrayList<>();
+    private CountDownLatch persistenceReadyLatch;
 
     @BeforeEach
     void setUp() throws Exception {
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
+        persistenceReadyLatch = new CountDownLatch(1);
         mockDao = new InMemoryEquipmentDAO();
-        server = new CrisisSyncServer(port, mockDao);
-        server.setOnAuditLog(auditEvents::add);
+        server = new CrisisSyncServer(port, new LogisticsController(mockDao));
+        server.setOnAuditLog(entry -> {
+            auditEvents.add(entry);
+            if (entry.contains("Persistence layer verified and ready.")) {
+                persistenceReadyLatch.countDown();
+            }
+        });
         server.setOnClientStateChanged(clientStates::add);
         server.listen();
     }
@@ -76,6 +89,48 @@ class CrisisSyncConcurrencyTest {
         assertEquals(EquipmentType.DECONTAMINATION_TENT, EquipmentType.fromDbValue("DecontaminationTent"));
         assertEquals(EquipmentType.DECONTAMINATION_TENT, EquipmentType.fromDbValue("DECONTAMINATION_TENT"));
         assertEquals("Decontamination Tent", EquipmentType.DECONTAMINATION_TENT.getDbValue());
+    }
+
+    @Test
+    void testServerUiAndServerControlStrictEcbIsolation() throws Exception {
+        // 1. Wait for background OCSF listener startup hook to verify persistence via LogisticsController
+        assertTrue(persistenceReadyLatch.await(2, TimeUnit.SECONDS),
+                "CrisisSyncServer must emit persistence readiness through onAuditLog");
+        assertTrue(mockDao.awaitConnectionVerified(2, TimeUnit.SECONDS),
+                "CrisisSyncServer startup must verify persistence via LogisticsController -> IResourceDAO");
+
+        // 2. Verify ServerMonitorController (server.boundary) exposes zero DB fields, DB actions, or DAO/SQL types
+        Class<?> uiControllerClass = Class.forName("server.boundary.ServerMonitorController");
+        Set<String> forbiddenUiFields = Set.of("dbUrlField", "dbUserField", "dbPasswordField", "testDbButton");
+        for (Field field : uiControllerClass.getDeclaredFields()) {
+            assertFalse(forbiddenUiFields.contains(field.getName()),
+                    "Server UI must not contain DB field: " + field.getName());
+            String typeName = field.getType().getName();
+            assertFalse(typeName.startsWith("server.dao.") || typeName.startsWith("java.sql."),
+                    "Server UI field must not reference DAO or SQL type: " + typeName);
+        }
+
+        Set<String> forbiddenUiMethods = Set.of("handleTestDatabase", "applyDatabaseSettings");
+        for (Method method : uiControllerClass.getDeclaredMethods()) {
+            assertFalse(forbiddenUiMethods.contains(method.getName()),
+                    "Server UI must not contain DB method: " + method.getName());
+        }
+
+        // 3. Verify CrisisSyncServer (server.control) exposes zero DB pass-through methods or server.dao constructor/field coupling
+        Set<String> forbiddenServerMethods = Set.of(
+                "getDatabaseUrl", "getDatabaseUser", "getDatabasePassword",
+                "configureDatabase", "verifyDatabaseConnection"
+        );
+        for (Method method : CrisisSyncServer.class.getDeclaredMethods()) {
+            assertFalse(forbiddenServerMethods.contains(method.getName()),
+                    "CrisisSyncServer must not expose static DB pass-through method: " + method.getName());
+        }
+        for (Constructor<?> ctor : CrisisSyncServer.class.getDeclaredConstructors()) {
+            boolean usesDaoDirectly = Arrays.stream(ctor.getParameterTypes())
+                    .anyMatch(param -> param.getName().startsWith("server.dao."));
+            assertFalse(usesDaoDirectly,
+                    "CrisisSyncServer constructors must delegate through server.control (LogisticsController), not server.dao");
+        }
     }
 
     @Test
@@ -208,6 +263,7 @@ class CrisisSyncConcurrencyTest {
      */
     private static final class InMemoryEquipmentDAO implements IResourceDAO {
         private final Map<Integer, Equipment> store = new ConcurrentHashMap<>();
+        private final CountDownLatch verifiedLatch = new CountDownLatch(1);
 
         InMemoryEquipmentDAO() {
             LocalDateTime now = LocalDateTime.now();
@@ -216,6 +272,15 @@ class CrisisSyncConcurrencyTest {
             store.put(103, new Equipment(103, EquipmentType.BULLDOZER, EquipmentStatus.OUT_OF_SERVICE, 2, 1540, now, 1));
             store.put(104, new Equipment(104, EquipmentType.DECONTAMINATION_TENT, EquipmentStatus.AVAILABLE, 3, 110, now, 1));
             store.put(105, new Equipment(105, EquipmentType.GENERATOR, EquipmentStatus.RESERVED, 2, 630, now, 1));
+        }
+
+        boolean awaitConnectionVerified(long timeout, TimeUnit unit) throws InterruptedException {
+            return verifiedLatch.await(timeout, unit);
+        }
+
+        @Override
+        public void verifyConnection() {
+            verifiedLatch.countDown();
         }
 
         @Override

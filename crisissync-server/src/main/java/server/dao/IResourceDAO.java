@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IResourceDAO {
+    void verifyConnection() throws SQLException;
+
     List<Equipment> findAllEquipment() throws SQLException;
 
     Optional<Equipment> findEquipmentById(int id) throws SQLException;

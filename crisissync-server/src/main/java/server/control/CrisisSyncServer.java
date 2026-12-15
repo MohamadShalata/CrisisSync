@@ -8,9 +8,6 @@ import common.protocol.UpdateEquipmentRequest;
 import il.ac.braude.ocsfplus.protocol.MessageEnvelope;
 import il.ac.braude.ocsfplus.server.EnhancedServer;
 import ocsf.server.ConnectionToClient;
-import server.dao.DBConnectionManager;
-import server.dao.IResourceDAO;
-import server.dao.JdbcResourceDAO;
 
 import java.net.InetAddress;
 import java.sql.SQLException;
@@ -40,11 +37,7 @@ public class CrisisSyncServer extends EnhancedServer {
     private volatile Consumer<String> onServerStatusChanged;
 
     public CrisisSyncServer(int port) {
-        this(port, new JdbcResourceDAO());
-    }
-
-    public CrisisSyncServer(int port, IResourceDAO resourceDAO) {
-        this(port, new LogisticsController(resourceDAO));
+        this(port, new LogisticsController());
     }
 
     public CrisisSyncServer(int port, LogisticsController logisticsController) {
@@ -68,31 +61,6 @@ public class CrisisSyncServer extends EnhancedServer {
         this.onServerStatusChanged = onServerStatusChanged;
     }
 
-    public static String getDatabaseUrl() {
-        return DBConnectionManager.getUrl();
-    }
-
-    public static String getDatabaseUser() {
-        return DBConnectionManager.getUser();
-    }
-
-    public static String getDatabasePassword() {
-        return DBConnectionManager.getPassword();
-    }
-
-    public static void configureDatabase(String url, String user, String password) {
-        DBConnectionManager.configure(url, user, password);
-    }
-
-    public static String verifyDatabaseConnection() {
-        try {
-            DBConnectionManager.verifyConnection();
-            return null;
-        } catch (SQLException ex) {
-            return ex.getMessage();
-        }
-    }
-
     public void logConcurrencyEvent(String entry) {
         String formatted = "[" + LocalTime.now().format(TIME_FMT) + "] " + entry;
         System.out.println(formatted);
@@ -106,6 +74,12 @@ public class CrisisSyncServer extends EnhancedServer {
     protected void serverStarted() {
         logConcurrencyEvent("[SERVER] CrisisSync OCSF Server started and listening on TCP port " + getPort() + ".");
         notifyServerStatus("RUNNING (Port " + getPort() + ")");
+        try {
+            logisticsController.verifyPersistence();
+            logConcurrencyEvent("[SERVER] Persistence layer verified and ready.");
+        } catch (SQLException ex) {
+            logConcurrencyEvent("[SERVER WARNING] Persistence layer not reachable on startup: " + ex.getMessage());
+        }
     }
 
     @Override
