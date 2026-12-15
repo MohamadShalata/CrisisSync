@@ -23,6 +23,9 @@ import java.io.IOException;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+
 
 /**
  * JavaFX Boundary Controller for the Client Equipment Management screen.
@@ -34,9 +37,13 @@ public class EquipmentController {
 
     private CrisisClientService clientService;
     private boolean updateInProgress = false;
+    private boolean loadInProgress = false;
     private EquipmentDTO editingEquipment;
     private boolean applyingTableUpdate = false;
     private boolean applyingFilterSelection = false;
+
+    private final Map<Integer, EquipmentDTO> latestEquipmentById = new HashMap<>();
+
 
     @FXML
     private Label connectionStatusLabel;
@@ -176,45 +183,108 @@ public class EquipmentController {
             return;
         }
 
-        String selectedFilter = filterComboBox.getValue() != null ? filterComboBox.getValue() : "All";
+        // Prevent overlapping loading and update operations.
+        if (loadInProgress || updateInProgress) {
+            return;
+        }
+
+        String selectedFilter = filterComboBox.getValue() != null
+                ? filterComboBox.getValue()
+                : "All";
+
+        loadInProgress = true;
+
         loadEquipmentButton.setDisable(true);
         filterComboBox.setDisable(true);
-        setFeedback("Loading equipment (" + selectedFilter + ")...", FeedbackType.INFO);
+        updateButton.setDisable(true);
+        equipmentTable.setDisable(true);
+        statusComboBox.setDisable(true);
+        stationIdField.setDisable(true);
+
+        setFeedback("Loading equipment (" + selectedFilter + ")...",
+                FeedbackType.INFO);
 
         clientService.filterEquipment(selectedFilter).whenComplete((equipmentList, error) ->
                 Platform.runLater(() -> {
+                    loadInProgress = false;
+
                     if (clientService == null || !clientService.isConnected()) {
                         return;
                     }
 
                     loadEquipmentButton.setDisable(false);
                     filterComboBox.setDisable(false);
+                    equipmentTable.setDisable(false);
+                    statusComboBox.setDisable(false);
+                    stationIdField.setDisable(false);
+
+                    updateButton.setDisable(
+                            equipmentTable.getSelectionModel().getSelectedItem() == null
+                    );
 
                     if (error != null) {
-                        setFeedback("Failed to load equipment: " + unwrapMessage(error), FeedbackType.ERROR);
+                        setFeedback("Failed to load equipment: " + unwrapMessage(error),
+                                FeedbackType.ERROR);
                         return;
                     }
 
                     replaceTableSnapshot(equipmentList);
+
                     setFeedback(
-                            "Loaded " + equipmentList.size() + " equipment record(s) [Filter: " + selectedFilter + "].",
+                            "Loaded " + equipmentList.size()
+                                    + " equipment record(s) [Filter: "
+                                    + selectedFilter + "].",
                             FeedbackType.SUCCESS
                     );
                 })
         );
     }
 
+    private boolean rememberLatestEquipment(EquipmentDTO equipment) {
+        EquipmentDTO current = latestEquipmentById.get(equipment.equipmentId());
+
+        // Reject equipment data older than the latest known version.
+        if (current != null && equipment.version() < current.version()) {
+            return false;
+        }
+
+        latestEquipmentById.put(equipment.equipmentId(), equipment);
+        return true;
+    }
+
+    private boolean matchesActiveFilter(EquipmentDTO equipment) {
+        String activeFilter = filterComboBox.getValue() != null
+                ? filterComboBox.getValue() : "All";
+
+        return "All".equalsIgnoreCase(activeFilter) || activeFilter.equalsIgnoreCase(equipment.status());
+    }
+
     private void replaceTableSnapshot(List<EquipmentDTO> equipmentList) {
         Integer previouslySelectedId = editingEquipment != null ? editingEquipment.equipmentId() : null;
 
+        // Merge the server response without overwriting newer equipment states.
+        for (EquipmentDTO equipment : equipmentList) {
+            rememberLatestEquipment(equipment);
+        }
+
+        List<EquipmentDTO> visibleEquipment = latestEquipmentById.values()
+                .stream()
+                .filter(equipment -> matchesActiveFilter(equipment))
+                // The comparator calls it when sorting equipment records.
+                .sorted(Comparator.comparingInt(EquipmentDTO::equipmentId))
+                .toList();
+
         applyingTableUpdate = true;
+
         try {
-            equipmentTable.getItems().setAll(equipmentList);
-            equipmentTable.getItems().sort(Comparator.comparingInt(EquipmentDTO::equipmentId));
+            equipmentTable.getItems().setAll(visibleEquipment);
+            equipmentTable.getSelectionModel().clearSelection();
 
             if (previouslySelectedId != null) {
                 for (int i = 0; i < equipmentTable.getItems().size(); i++) {
-                    if (equipmentTable.getItems().get(i).equipmentId() == previouslySelectedId) {
+                    if (equipmentTable.getItems().get(i).equipmentId()
+                            == previouslySelectedId) {
+
                         equipmentTable.getSelectionModel().select(i);
                         break;
                     }
@@ -229,7 +299,7 @@ public class EquipmentController {
 
     @FXML
     private void handleUpdateEquipment() {
-        if (clientService == null || !clientService.isConnected() || updateInProgress) {
+        if (clientService == null || !clientService.isConnected() || updateInProgress || loadInProgress) {
             return;
         }
 
@@ -363,9 +433,12 @@ public class EquipmentController {
     }
 
     private void applyEquipmentUpdate(EquipmentDTO updatedEquipment, boolean forceApply) {
-        String activeFilter = filterComboBox.getValue() != null ? filterComboBox.getValue() : "All";
-        boolean matchesFilter = "All".equalsIgnoreCase(activeFilter)
-                || activeFilter.equalsIgnoreCase(updatedEquipment.status());
+        // Reject outdated notifications and update responses.
+        if (!rememberLatestEquipment(updatedEquipment)) {
+            return;
+        }
+
+        boolean matchesFilter = matchesActiveFilter(updatedEquipment);
 
         for (int i = 0; i < equipmentTable.getItems().size(); i++) {
             EquipmentDTO currentEquipment = equipmentTable.getItems().get(i);
@@ -433,7 +506,7 @@ public class EquipmentController {
 
         statusComboBox.setValue(selectedEquipment.status());
         stationIdField.setText(String.valueOf(selectedEquipment.currentStationId()));
-        updateButton.setDisable(clientService == null || !clientService.isConnected() || updateInProgress);
+        updateButton.setDisable(clientService == null || !clientService.isConnected() || updateInProgress || loadInProgress);
     }
 
     public void setClientService(CrisisClientService clientService) {

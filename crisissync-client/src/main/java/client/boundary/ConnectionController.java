@@ -10,6 +10,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.stage.Stage;
+import java.util.concurrent.TimeoutException;
 
 import java.io.IOException;
 
@@ -32,7 +33,11 @@ public class ConnectionController {
     @FXML
     private void handleConnect() {
 
-        // Retrieve the connection details entered by the user
+        // Prevent multiple simultaneous connection attempts.
+        if (connectButton.isDisabled()) {
+            return;
+        }
+
         String ip = ipField.getText().trim();
         String portText = portField.getText().trim();
 
@@ -42,8 +47,10 @@ public class ConnectionController {
         }
 
         int port;
+
         try {
             port = Integer.parseInt(portText);
+
             if (port < 1 || port > 65535) {
                 showError("Port must be between 1 and 65535.");
                 return;
@@ -53,57 +60,72 @@ public class ConnectionController {
             return;
         }
 
-        // Disable the button during the connection attempt.
-        connectButton.setDisable(true);
+        setConnectionControlsDisabled(true);
+
         statusLabel.setText("Connecting to " + ip + ":" + port + "...");
-        statusLabel.setStyle("-fx-text-fill: #1565c0; -fx-font-weight: bold;");
+        statusLabel.setStyle(
+                "-fx-text-fill: #1565c0; -fx-font-weight: bold;"
+        );
 
-        // Create the client communication service.
-        clientService = new CrisisClientService(ip, port);
+        // Each connection attempt uses its own client service.
+        CrisisClientService service = new CrisisClientService(ip, port);
 
-        try {
-            clientService.connect();
+        // Attempt to connect with a three-second application timeout.
+        service.connectAsync(3).whenComplete((result, error) ->
+                Platform.runLater(() -> {
 
-        } catch (IOException e) {
+                    if (error != null) {
+                        clientService = null;
+                        setConnectionControlsDisabled(false);
 
-            // Clean up the failed connection attempt.
-            clientService.disconnect();
-            clientService = null;
+                        if (error instanceof TimeoutException) {
+                            showError(
+                                    "Connection timed out \n" +
+                                            "Please check the server IP address and port."
+                            );
+                        } else {
+                            showError(
+                                    "Unable to connect to the server.\n" +
+                                            "Please check that the server is running " +
+                                            "and that the IP address and port are correct."
+                            );
+                        }
 
-            connectButton.setDisable(false);
+                        return;
+                    }
 
-            showError("Unable to connect to the server.\n" +
-                    "Please check that the server is running " +
-                    "and that the IP address and port are correct."
-            );
-            return;
-        }
+                    clientService = service;
 
-        // Display successful connection feedback.
-        statusLabel.setText("Connected successfully.");
-        statusLabel.setStyle("-fx-text-fill: #1b7f2a; -fx-font-weight: bold;");
+                    statusLabel.setText("Connected successfully.");
+                    statusLabel.setStyle(
+                            "-fx-text-fill: #1b7f2a; -fx-font-weight: bold;"
+                    );
 
-        // Open the equipment dashboard.
-        try {
-            openEquipmentDashboard();
+                    try {
+                        openEquipmentDashboard();
 
-        } catch (IOException e) {
+                    } catch (IOException | RuntimeException e) {
 
-            // Remove callbacks before closing the connection.
-            clientService.setOnDisconnected(null);
-            clientService.setOnEquipmentUpdated(null);
+                        clientService.setOnDisconnected(null);
+                        clientService.setOnEquipmentUpdated(null);
+                        clientService.disconnect();
+                        clientService = null;
 
-            // Close the unused connection.
-            clientService.disconnect();
-            clientService = null;
+                        setConnectionControlsDisabled(false);
 
-            connectButton.setDisable(false);
+                        showError(
+                                "Unable to open the equipment dashboard.\n" +
+                                        "Please try again."
+                        );
+                    }
+                })
+        );
+    }
 
-            showError(
-                    "Unable to open the equipment dashboard.\n" +
-                            "Please try again."
-            );
-        }
+    private void setConnectionControlsDisabled(boolean disabled) {
+        connectButton.setDisable(disabled);
+        ipField.setDisable(disabled);
+        portField.setDisable(disabled);
     }
 
     private void showError(String message) {

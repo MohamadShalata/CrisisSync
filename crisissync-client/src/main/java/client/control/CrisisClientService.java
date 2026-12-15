@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Client-side ECB controller managing OCSF communication and real-time Server Push callbacks.
@@ -42,6 +44,35 @@ public class CrisisClientService {
 
     public void connect() throws IOException {
         client.connect();
+    }
+
+    public CompletableFuture<Void> connectAsync(long timeoutSeconds) {
+
+        CompletableFuture<Void> connectionFuture =
+                new CompletableFuture<>();
+
+        Thread connectionThread = new Thread(() -> {
+            try {
+                connect();
+
+                // If the attempt has already expired,
+                // close the late connection.
+                if (!connectionFuture.complete(null)) {
+                    disconnect();
+                }
+
+            } catch (IOException | RuntimeException e) {
+                disconnect();
+                connectionFuture.completeExceptionally(e);
+            }
+        }, "CrisisSync-Connection");
+
+        connectionFuture.orTimeout(timeoutSeconds, TimeUnit.SECONDS);
+
+        connectionThread.setDaemon(true);
+        connectionThread.start();
+
+        return connectionFuture;
     }
 
     public void disconnect() {
