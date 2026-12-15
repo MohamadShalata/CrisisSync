@@ -34,6 +34,15 @@
                 <Label fx:id="serverStatusLabel"
                        text="Not Running"
                        style="-fx-text-fill: #c62828; -fx-font-weight: bold;"/>
+
+                <Separator orientation="VERTICAL"/>
+
+                <Label text="Persistence:"
+                       style="-fx-font-weight: bold;"/>
+
+                <Label fx:id="persistenceStatusLabel"
+                       text="OFFLINE"
+                       style="-fx-text-fill: #64748b; -fx-font-weight: bold;"/>
             </HBox>
 
             <HBox alignment="CENTER_LEFT" spacing="10">

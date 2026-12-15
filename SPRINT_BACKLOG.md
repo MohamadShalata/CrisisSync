@@ -65,14 +65,14 @@
 ---
 
 ### Sprint 3 (04.12 – 10.12): MySQL Setup, OCSF Server & Race Condition Prevention
-- **Sprint Goal:** Close all carried-over UML modeling tasks, set up MySQL and the JDBC DAO layer, and implement the OCSF Server with atomic database locking to prevent race conditions.
+- **Sprint Goal:** Close all carried-over UML modeling tasks, set up MySQL and the JDBC DAO layer, and implement the OCSF Server with transactional pessimistic locking to prevent race conditions.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
 | :--- | :---: | :--- | :--- | :---: | :---: |
 | S3-T1 | PB-02, PB-03, PB-04 | Finalize carried-over Activity, ECB Class, Design Pattern & Sequence diagrams in `G2_Assignment2.vpp` | All Team | 6h | `Done` |
 | S3-T2 | PB-05 | Create MySQL database (`crisissync_proto` + `Equipment` table) & JDBC DAO layer (`JdbcResourceDAO`) | Mohamad | 4h | `Done` |
 | S3-T3 | PB-06 | Implement `CrisisSyncServer` & `LogisticsController` on top of `braude-ocsf-plus` | Amir | 4h | `Done` |
-| S3-T4 | PB-05, PB-06 | Implement atomic concurrency locking (`version` optimistic lock in prototype + transactional rollback design) | Mohamad & Amir | 5h | `Done` |
+| S3-T4 | PB-05, PB-06 | Implement transactional pessimistic locking (`SELECT ... FOR UPDATE`), version check & rollback on conflict | Mohamad & Amir | 5h | `Done` |
 
 ---
 
