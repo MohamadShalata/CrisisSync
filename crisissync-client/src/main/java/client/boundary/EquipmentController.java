@@ -240,11 +240,11 @@ public class EquipmentController {
         );
     }
 
-    private boolean rememberLatestEquipment(EquipmentDTO equipment) {
+    private boolean rememberLatestEquipment(EquipmentDTO equipment, boolean forceApply) {
         EquipmentDTO current = latestEquipmentById.get(equipment.equipmentId());
 
-        // Reject equipment data older than the latest known version.
-        if (current != null && equipment.version() < current.version()) {
+        // Reject outdated background pushes older than the latest known version.
+        if (!forceApply && current != null && equipment.version() < current.version()) {
             return false;
         }
 
@@ -262,15 +262,15 @@ public class EquipmentController {
     private void replaceTableSnapshot(List<EquipmentDTO> equipmentList) {
         Integer previouslySelectedId = editingEquipment != null ? editingEquipment.equipmentId() : null;
 
-        // Merge the server response without overwriting newer equipment states.
+        // Reload / filter is an authoritative DB read: replace cached entries for the active filter
+        // so manual SQL resets (where version drops back to 1) are reflected immediately.
+        latestEquipmentById.values().removeIf(this::matchesActiveFilter);
         for (EquipmentDTO equipment : equipmentList) {
-            rememberLatestEquipment(equipment);
+            latestEquipmentById.put(equipment.equipmentId(), equipment);
         }
 
-        List<EquipmentDTO> visibleEquipment = latestEquipmentById.values()
+        List<EquipmentDTO> visibleEquipment = equipmentList
                 .stream()
-                .filter(equipment -> matchesActiveFilter(equipment))
-                // The comparator calls it when sorting equipment records.
                 .sorted(Comparator.comparingInt(EquipmentDTO::equipmentId))
                 .toList();
 
@@ -434,7 +434,7 @@ public class EquipmentController {
 
     private void applyEquipmentUpdate(EquipmentDTO updatedEquipment, boolean forceApply) {
         // Reject outdated notifications and update responses.
-        if (!rememberLatestEquipment(updatedEquipment)) {
+        if (!rememberLatestEquipment(updatedEquipment, forceApply)) {
             return;
         }
 
