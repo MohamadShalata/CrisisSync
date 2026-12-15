@@ -107,21 +107,13 @@ public final class DBConnectionManager {
 
     public static void commit(Connection conn) throws SQLException {
         if (conn != null) {
-            try {
-                conn.commit();
-            } finally {
-                conn.setAutoCommit(true);
-            }
+            conn.commit();
         }
     }
 
     public static void rollback(Connection conn) throws SQLException {
         if (conn != null) {
-            try {
-                conn.rollback();
-            } finally {
-                conn.setAutoCommit(true);
-            }
+            conn.rollback();
         }
     }
 
