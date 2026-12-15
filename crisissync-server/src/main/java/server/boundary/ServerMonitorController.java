@@ -36,6 +36,9 @@ public class ServerMonitorController {
     private Label serverStatusLabel;
 
     @FXML
+    private Label persistenceStatusLabel;
+
+    @FXML
     private Label activeCountLabel;
 
     @FXML
@@ -130,6 +133,8 @@ public class ServerMonitorController {
         server.setOnClientStateChanged(info -> Platform.runLater(() -> updateConnectedClient(info)));
         server.setOnServerStatusChanged(status -> Platform.runLater(() ->
                 updateServerStatusUI(status, status.startsWith("RUNNING"))));
+        server.setOnPersistenceStatusChanged(ready -> Platform.runLater(() ->
+                updatePersistenceBadge(ready)));
 
         try {
             server.listen();
@@ -168,6 +173,7 @@ public class ServerMonitorController {
         portField.setDisable(false);
         toggleServerButton.setText("Start Server");
         updateServerStatusUI("STOPPED", false);
+        resetPersistenceBadge();
     }
 
     public void updateConnectedClient(ClientConnectionInfo incoming) {
@@ -233,6 +239,27 @@ public class ServerMonitorController {
         } else {
             serverStatusLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
         }
+    }
+
+    private void updatePersistenceBadge(boolean ready) {
+        if (persistenceStatusLabel == null) {
+            return;
+        }
+        if (ready) {
+            persistenceStatusLabel.setText("READY");
+            persistenceStatusLabel.setStyle("-fx-text-fill: #1b7f2a; -fx-font-weight: bold;");
+        } else {
+            persistenceStatusLabel.setText("UNREACHABLE");
+            persistenceStatusLabel.setStyle("-fx-text-fill: #c62828; -fx-font-weight: bold;");
+        }
+    }
+
+    private void resetPersistenceBadge() {
+        if (persistenceStatusLabel == null) {
+            return;
+        }
+        persistenceStatusLabel.setText("OFFLINE");
+        persistenceStatusLabel.setStyle("-fx-text-fill: #64748b; -fx-font-weight: bold;");
     }
 
     public void shutdown() {
