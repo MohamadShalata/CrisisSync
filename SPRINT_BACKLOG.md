@@ -39,7 +39,7 @@
 
 ## 3. Assignment 2 Weekly Sprints Plan
 
-### Sprint 1 (20.11 – 26.11): Activity & Package Diagrams, ECB Architecture Definition
+### Sprint 1 (04.12 – 07.12): Activity & Package Diagrams, ECB Architecture Definition
 - **Sprint Goal:** Establish unified naming conventions, finalize the Layered Package Diagram, define the ECB architecture boundaries, and draft both UML 2.5 Activity Diagrams.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
@@ -52,7 +52,7 @@
 
 ---
 
-### Sprint 2 (27.11 – 03.12): Complete ECB Class Diagram, Design Patterns & Sequence Diagrams
+### Sprint 2 (08.12 – 10.12): Complete ECB Class Diagram, Design Patterns & Sequence Diagrams
 - **Sprint Goal:** Complete the full ECB Class Diagram with non-Singleton Design Patterns (Strategy & Adapter), and model ECB Sequence Diagrams verifying runtime method signatures and exception flows.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
@@ -64,7 +64,7 @@
 
 ---
 
-### Sprint 3 (04.12 – 10.12): MySQL Setup, OCSF Server & Race Condition Prevention
+### Sprint 3 (11.12 – 13.12): MySQL Setup, OCSF Server & Race Condition Prevention
 - **Sprint Goal:** Close all carried-over UML modeling tasks, set up MySQL and the JDBC DAO layer, and implement the OCSF Server with transactional pessimistic locking to prevent race conditions.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
@@ -76,7 +76,7 @@
 
 ---
 
-### Sprint 4 (11.12 – 17.12): JavaFX UI, OCSF Broadcast, 4-Workstation Testing & Submission *(Current)*
+### Sprint 4 (14.12 – 16.12): JavaFX UI, OCSF Broadcast, 4-Workstation Testing & Submission *(Current)*
 - **Sprint Goal:** Deliver the working JavaFX Client and Server Monitor GUIs with real-time OCSF Broadcast updates, verify concurrent execution across 4 workstations, build standalone JARs, and submit Assignment 2.
 
 | Task ID | Backlog Ref | Task Description | Owner | Est. Hours | Status |
