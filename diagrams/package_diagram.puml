@@ -26,5 +26,6 @@ SC ..> CE : <<import>>
 SC ..> SD : <<import>>
 SD ..> CE : <<import>>
 SD ..> DB : <<import>>
+CB ..> CC : <<import>>
 
 @enduml
